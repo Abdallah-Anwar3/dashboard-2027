@@ -1,0 +1,280 @@
+import { useMemo, useState } from 'react';
+import dayjs from 'dayjs';
+import 'dayjs/locale/ar';
+import 'dayjs/locale/en';
+import {
+  Check,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
+import { HabitForm } from '../components/HabitForm';
+import { Modal } from '../components/Modal';
+import { useDashboard } from '../context/DashboardContext';
+import {
+  computeDayCompletionPercent,
+  computeHabitStreak,
+  getWeekDates,
+  todayKey,
+} from '../utils/metrics';
+
+export function HabitsScreen() {
+  const { data, t, addHabit, deleteHabit, toggleHabitLog } = useDashboard();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [weekOffset, setWeekOffset] = useState(0);
+
+  const lang = data.settings.lang;
+  const today = todayKey();
+  const weekDates = useMemo(() => getWeekDates(weekOffset), [weekOffset]);
+
+  const logSet = useMemo(
+    () => new Set(data.habitLogs.map((log) => `${log.habitId}:${log.date}`)),
+    [data.habitLogs]
+  );
+
+  const isRtl = lang === 'ar';
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+          {t.habits.title}
+        </h1>
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-600"
+        >
+          <Plus className="h-4 w-4" />
+          <span>{t.habits.addHabit}</span>
+        </button>
+      </header>
+
+      {data.habits.length === 0 ? (
+        <EmptyState
+          icon={<CheckSquare className="h-5 w-5" />}
+          title={t.habits.emptyTitle}
+          description={t.habits.emptyDescription}
+          actionLabel={t.habits.emptyCta}
+          onAction={() => setModalOpen(true)}
+        />
+      ) : (
+        <Card className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setWeekOffset((prev) => prev - 1)}
+                aria-label={t.habits.previousWeek}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 text-slate-600 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-300 dark:hover:bg-[#1a2330]"
+              >
+                {isRtl ? (
+                  <ChevronRight className="h-4 w-4" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekOffset(0)}
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-300 dark:hover:bg-[#1a2330]"
+              >
+                {t.habits.currentWeek}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekOffset((prev) => prev + 1)}
+                aria-label={t.habits.nextWeek}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 text-slate-600 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-300 dark:hover:bg-[#1a2330]"
+              >
+                {isRtl ? (
+                  <ChevronLeft className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
+              {dayjs(weekDates[0]).locale(lang).format('D MMM')} —{' '}
+              {dayjs(weekDates[6]).locale(lang).format('D MMM YYYY')}
+            </p>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-[#1e2836]">
+                  <th className="py-3 text-start text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {t.habits.habitColumn}
+                  </th>
+                  {weekDates.map((dateStr) => {
+                    const parsed = dayjs(dateStr).locale(lang);
+                    const isToday = dateStr === today;
+                    return (
+                      <th
+                        key={dateStr}
+                        className={`px-1.5 py-3 text-center text-xs font-medium ${
+                          isToday ? 'rounded-t-xl bg-emerald-500/8' : ''
+                        }`}
+                      >
+                        <div
+                          className={`mx-auto flex w-11 flex-col items-center rounded-xl py-1.5 ${
+                            isToday
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          <span className="text-[11px] font-medium">
+                            {parsed.format('ddd')}
+                          </span>
+                          <span className="tabular-nums text-xs font-semibold">
+                            {parsed.format('D')}
+                          </span>
+                        </div>
+                      </th>
+                    );
+                  })}
+                  <th className="px-2 py-3 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {t.habits.streakColumn}
+                  </th>
+                  <th className="w-10 py-3" />
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-slate-200 dark:divide-[#1e2836]">
+                {data.habits.map((habit) => {
+                  const streak = computeHabitStreak(habit, data.habitLogs);
+                  const streakUnit =
+                    habit.cadence === 'daily'
+                      ? t.habits.daysShort
+                      : t.habits.weeksShort;
+                  return (
+                    <tr key={habit.id}>
+                      <td className="py-3.5 pe-3">
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: habit.color }}
+                          />
+                          <div>
+                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                              {habit.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {habit.cadence === 'daily'
+                                ? t.habits.cadenceDaily
+                                : t.habits.cadenceWeekly}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      {weekDates.map((dateStr) => {
+                        const completed = logSet.has(`${habit.id}:${dateStr}`);
+                        const isToday = dateStr === today;
+                        return (
+                          <td
+                            key={dateStr}
+                            className={`px-1.5 py-3 text-center ${
+                              isToday ? 'bg-emerald-500/8' : ''
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleHabitLog(habit.id, dateStr)}
+                              aria-label={`${t.habits.toggleCellAria}: ${habit.name} ${dateStr}`}
+                              className={`mx-auto flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                                completed
+                                  ? 'border-transparent text-white'
+                                  : 'border-slate-300 bg-slate-50 hover:border-emerald-500/50 dark:border-[#253244] dark:bg-[#171f2b]'
+                              }`}
+                              style={
+                                completed
+                                  ? { backgroundColor: habit.color }
+                                  : undefined
+                              }
+                            >
+                              {completed ? (
+                                <Check className="h-4 w-4" />
+                              ) : null}
+                            </button>
+                          </td>
+                        );
+                      })}
+
+                      <td className="px-2 py-3 text-center">
+                        <span className="tabular-nums inline-flex items-center gap-1 rounded-lg bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                          <Flame className="h-3.5 w-3.5" />
+                          {streak}
+                          {streakUnit}
+                        </span>
+                      </td>
+
+                      <td className="py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => deleteHabit(habit.id)}
+                          aria-label={t.habits.deleteHabitAria}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-rose-500 dark:hover:bg-[#1a2330]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+
+              <tfoot>
+                <tr className="border-t-2 border-slate-200 dark:border-[#1e2836]">
+                  <td className="py-3.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    {t.habits.dayCompletionRow}
+                  </td>
+                  {weekDates.map((dateStr) => {
+                    const pct = computeDayCompletionPercent(
+                      dateStr,
+                      data.habits,
+                      data.habitLogs
+                    );
+                    const isToday = dateStr === today;
+                    return (
+                      <td
+                        key={dateStr}
+                        className={`tabular-nums px-1.5 py-3.5 text-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 ${
+                          isToday ? 'rounded-b-xl bg-emerald-500/8' : ''
+                        }`}
+                      >
+                        {pct}
+                        {t.common.percentSymbol}
+                      </td>
+                    );
+                  })}
+                  <td colSpan={2} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      <Modal
+        open={modalOpen}
+        title={t.habits.addHabit}
+        onClose={() => setModalOpen(false)}
+      >
+        <HabitForm
+          onSubmit={(habit) => {
+            addHabit(habit);
+            setModalOpen(false);
+          }}
+          onCancel={() => setModalOpen(false)}
+        />
+      </Modal>
+    </div>
+  );
+}

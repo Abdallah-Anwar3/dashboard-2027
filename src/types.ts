@@ -1,0 +1,95 @@
+export type Language = 'ar' | 'en';
+export type Theme = 'dark' | 'light';
+export type HabitCadence = 'daily' | 'weekly';
+export type TaskRecurrence = 'once' | 'daily' | 'weekly' | 'monthly';
+export type TransactionType = 'income' | 'expense';
+export type MoodScore = 1 | 2 | 3 | 4 | 5;
+export type ListKind = 'books' | 'movies' | 'places' | 'gifts';
+export type KeepStopStartKey = 'keep' | 'stop' | 'start';
+export type ScreenId =
+  | 'today'
+  | 'year2027'
+  | 'habits'
+  | 'money'
+  | 'journal'
+  | 'lists'
+  | 'settings';
+
+export interface Goal {
+  id: string;
+  title: string;
+  category: string;
+  target: number;
+  current: number;
+  unit: string;
+  nextStep: string;
+  deadline?: string;
+}
+
+export interface Habit {
+  id: string;
+  name: string;
+  color: string;
+  cadence: HabitCadence;
+}
+
+export interface HabitLog {
+  date: string;
+  habitId: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  recurrence: TaskRecurrence;
+  lastDoneDate?: string;
+  dueDate?: string;
+}
+
+export interface Transaction {
+  id: string;
+  date: string;
+  amount: number;
+  type: TransactionType;
+  category: string;
+  note?: string;
+}
+
+export interface JournalEntry {
+  date: string;
+  mood: MoodScore;
+  text: string;
+}
+
+export interface ListItem {
+  id: string;
+  list: ListKind;
+  title: string;
+  done: boolean;
+  note?: string;
+}
+
+export interface KeepStopStart {
+  keep: string[];
+  stop: string[];
+  start: string[];
+}
+
+export interface Settings {
+  lang: Language;
+  theme: Theme;
+  reminderTime: string;
+}
+
+export interface DashboardData {
+  version: 1;
+  goals: Goal[];
+  habits: Habit[];
+  habitLogs: HabitLog[];
+  tasks: Task[];
+  transactions: Transaction[];
+  journal: JournalEntry[];
+  listItems: ListItem[];
+  keepStopStart: KeepStopStart;
+  settings: Settings;
+}

@@ -1,0 +1,393 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  Check,
+  CheckSquare,
+  ListChecks,
+  Plus,
+  Sparkles,
+  Target,
+  Trash2,
+} from 'lucide-react';
+import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
+import { Modal } from '../components/Modal';
+import { TaskForm } from '../components/TaskForm';
+import { useDashboard } from '../context/DashboardContext';
+import type { MoodScore, ScreenId } from '../types';
+import {
+  computeDayCompletionPercent,
+  computeGoalPercent,
+  formatLongDate,
+  formatShortDate,
+  getTasksDueToday,
+  isTaskDone,
+  todayKey,
+} from '../utils/metrics';
+
+interface TodayScreenProps {
+  onNavigate: (screen: ScreenId) => void;
+}
+
+const MOOD_SCORES: MoodScore[] = [1, 2, 3, 4, 5];
+
+export function TodayScreen({ onNavigate }: TodayScreenProps) {
+  const {
+    data,
+    t,
+    addTask,
+    toggleTask,
+    deleteTask,
+    toggleHabitLog,
+    upsertJournalEntry,
+  } = useDashboard();
+
+  const today = todayKey();
+  const lang = data.settings.lang;
+
+  const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [showAllTasks, setShowAllTasks] = useState(false);
+
+  const existingTodayJournal = useMemo(
+    () => data.journal.find((entry) => entry.date === today),
+    [data.journal, today]
+  );
+
+  const [journalText, setJournalText] = useState(
+    existingTodayJournal?.text ?? ''
+  );
+  const [journalMood, setJournalMood] = useState<MoodScore>(
+    existingTodayJournal?.mood ?? 4
+  );
+  const [justSaved, setJustSaved] = useState(false);
+
+  useEffect(() => {
+    setJournalText(existingTodayJournal?.text ?? '');
+    setJournalMood(existingTodayJournal?.mood ?? 4);
+  }, [existingTodayJournal]);
+
+  const dueTasks = useMemo(
+    () => getTasksDueToday(data.tasks, today),
+    [data.tasks, today]
+  );
+  const visibleTasks = showAllTasks ? dueTasks : dueTasks.slice(0, 3);
+
+  const todayCompletedHabits = useMemo(() => {
+    const logged = new Set(
+      data.habitLogs
+        .filter((log) => log.date === today)
+        .map((log) => log.habitId)
+    );
+    return logged;
+  }, [data.habitLogs, today]);
+
+  const todayHabitPercent = useMemo(
+    () => computeDayCompletionPercent(today, data.habits, data.habitLogs),
+    [today, data.habits, data.habitLogs]
+  );
+
+  const handleSaveJournal = (event: FormEvent) => {
+    event.preventDefault();
+    if (!journalText.trim()) {
+      return;
+    }
+    upsertJournalEntry({
+      date: today,
+      mood: journalMood,
+      text: journalText.trim(),
+    });
+    setJustSaved(true);
+    window.setTimeout(() => setJustSaved(false), 2000);
+  };
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
+            {formatLongDate(today, lang)}
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+            {t.today.title}
+          </h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setTaskModalOpen(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-600"
+        >
+          <Plus className="h-4 w-4" />
+          <span>{t.today.addTask}</span>
+        </button>
+      </header>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.today.topTasksTitle}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t.today.topTasksSubtitle}
+            </p>
+          </div>
+          {dueTasks.length > 3 ? (
+            <button
+              type="button"
+              onClick={() => setShowAllTasks((prev) => !prev)}
+              className="text-xs font-medium text-emerald-600 transition hover:text-emerald-500 dark:text-emerald-400"
+            >
+              {showAllTasks ? t.today.showLess : t.today.manageTasks}
+            </button>
+          ) : null}
+        </div>
+
+        {dueTasks.length === 0 ? (
+          <EmptyState
+            icon={<ListChecks className="h-5 w-5" />}
+            title={t.today.emptyTasksTitle}
+            description={t.today.emptyTasksDescription}
+            actionLabel={t.today.emptyTasksCta}
+            onAction={() => setTaskModalOpen(true)}
+          />
+        ) : (
+          <ul className="space-y-2.5">
+            {visibleTasks.map((task) => {
+              const done = isTaskDone(task, today);
+              return (
+                <li
+                  key={task.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleTask(task.id)}
+                    className="flex flex-1 items-center gap-3 text-start"
+                  >
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                        done
+                          ? 'border-emerald-500 bg-emerald-500 text-white'
+                          : 'border-slate-400 dark:border-slate-500'
+                      }`}
+                    >
+                      {done ? <Check className="h-3.5 w-3.5" /> : null}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`text-sm font-medium ${
+                          done
+                            ? 'text-slate-400 line-through dark:text-slate-500'
+                            : 'text-slate-900 dark:text-slate-100'
+                        }`}
+                      >
+                        {task.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {t.today.recurrence[task.recurrence]}
+                        {task.dueDate
+                          ? ` · ${formatShortDate(task.dueDate, lang)}`
+                          : ''}
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteTask(task.id)}
+                    aria-label={t.common.delete}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.today.habitsTitle}
+            </h2>
+            {data.habits.length > 0 ? (
+              <span className="tabular-nums rounded-lg bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {todayHabitPercent}
+                {t.common.percentSymbol}
+              </span>
+            ) : null}
+          </div>
+
+          {data.habits.length === 0 ? (
+            <EmptyState
+              icon={<CheckSquare className="h-5 w-5" />}
+              title={t.today.emptyHabitsTitle}
+              description={t.today.emptyHabitsDescription}
+              actionLabel={t.today.emptyHabitsCta}
+              onAction={() => onNavigate('habits')}
+            />
+          ) : (
+            <ul className="space-y-2.5">
+              {data.habits.map((habit) => {
+                const checked = todayCompletedHabits.has(habit.id);
+                return (
+                  <li key={habit.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggleHabitLog(habit.id, today)}
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-start transition ${
+                        checked
+                          ? 'border-emerald-500/40 bg-emerald-500/10'
+                          : 'border-slate-200 bg-slate-50/70 hover:border-slate-300 dark:border-[#1e2836] dark:bg-[#171f2b] dark:hover:border-[#2a384b]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: habit.color }}
+                        />
+                        <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {habit.name}
+                        </span>
+                      </div>
+                      <span
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition ${
+                          checked
+                            ? 'border-emerald-500 bg-emerald-500 text-white'
+                            : 'border-slate-400 dark:border-slate-500'
+                        }`}
+                      >
+                        {checked ? <Check className="h-3.5 w-3.5" /> : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="space-y-4">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            {t.today.goalsNextStepsTitle}
+          </h2>
+
+          {data.goals.length === 0 ? (
+            <EmptyState
+              icon={<Target className="h-5 w-5" />}
+              title={t.today.emptyGoalsTitle}
+              description={t.today.emptyGoalsDescription}
+              actionLabel={t.today.emptyGoalsCta}
+              onAction={() => onNavigate('year2027')}
+            />
+          ) : (
+            <ul className="space-y-2.5">
+              {data.goals.map((goal) => {
+                const percent = computeGoalPercent(goal);
+                return (
+                  <li
+                    key={goal.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-[#1e2836] dark:bg-[#171f2b]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {goal.title}
+                      </span>
+                      <span className="tabular-nums text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        {percent}
+                        {t.common.percentSymbol}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+                      <span className="font-medium text-slate-500 dark:text-slate-400">
+                        {t.today.nextStepPrefix}{' '}
+                      </span>
+                      {goal.nextStep}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <Card>
+        <form onSubmit={handleSaveJournal} className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-emerald-500" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t.today.journalPromptTitle}
+              </h2>
+            </div>
+            {justSaved ? (
+              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                {t.today.journalSaved}
+              </span>
+            ) : null}
+          </div>
+
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {t.today.journalPromptQuestion}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {MOOD_SCORES.map((score) => {
+              const mood = t.journal.moods[score];
+              const selected = journalMood === score;
+              return (
+                <button
+                  key={score}
+                  type="button"
+                  onClick={() => setJournalMood(score)}
+                  aria-label={mood.label}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                    selected
+                      ? 'border-emerald-500 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-[#243041] dark:bg-[#171f2b] dark:text-slate-300'
+                  }`}
+                >
+                  <span>{mood.emoji}</span>
+                  <span>{mood.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              type="text"
+              value={journalText}
+              onChange={(e) => setJournalText(e.target.value)}
+              placeholder={t.today.journalPromptHint}
+              className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-[#253244] dark:bg-[#171f2b] dark:text-slate-100"
+            />
+            <button
+              type="submit"
+              className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-600"
+            >
+              {t.today.saveJournal}
+            </button>
+          </div>
+        </form>
+      </Card>
+
+      <Modal
+        open={taskModalOpen}
+        title={t.today.addTask}
+        onClose={() => setTaskModalOpen(false)}
+      >
+        <TaskForm
+          onSubmit={(task) => {
+            addTask(task);
+            setTaskModalOpen(false);
+          }}
+          onCancel={() => setTaskModalOpen(false)}
+        />
+      </Modal>
+    </div>
+  );
+}

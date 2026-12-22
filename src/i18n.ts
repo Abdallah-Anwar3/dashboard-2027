@@ -1,0 +1,746 @@
+import type {
+  KeepStopStartKey,
+  Language,
+  ListKind,
+  MoodScore,
+  ScreenId,
+  TaskRecurrence,
+} from './types';
+
+export interface Dictionary {
+  app: {
+    name: string;
+    subtitle: string;
+  };
+  nav: Record<ScreenId, string> & {
+    more: string;
+    moreTitle: string;
+    closeMenu: string;
+  };
+  common: {
+    delete: string;
+    save: string;
+    cancel: string;
+    close: string;
+    optional: string;
+    noNotes: string;
+    percentSymbol: string;
+  };
+  today: {
+    title: string;
+    topTasksTitle: string;
+    topTasksSubtitle: string;
+    addTask: string;
+    manageTasks: string;
+    showLess: string;
+    emptyTasksTitle: string;
+    emptyTasksDescription: string;
+    emptyTasksCta: string;
+    taskTitleLabel: string;
+    taskTitleHint: string;
+    taskRecurrenceLabel: string;
+    taskDueDateLabel: string;
+    recurrence: Record<TaskRecurrence, string>;
+    habitsTitle: string;
+    emptyHabitsTitle: string;
+    emptyHabitsDescription: string;
+    emptyHabitsCta: string;
+    goalsNextStepsTitle: string;
+    nextStepPrefix: string;
+    emptyGoalsTitle: string;
+    emptyGoalsDescription: string;
+    emptyGoalsCta: string;
+    journalPromptTitle: string;
+    journalPromptQuestion: string;
+    journalPromptHint: string;
+    journalSaved: string;
+    saveJournal: string;
+  };
+  year2027: {
+    title: string;
+    daysRemainingLabel: string;
+    daysUnit: string;
+    yearProgressLabel: string;
+    startsInLabel: string;
+    goalsCountLabel: string;
+    addGoal: string;
+    editGoal: string;
+    deleteGoalAria: string;
+    editGoalAria: string;
+    incrementAria: string;
+    decrementAria: string;
+    nextStepLabel: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    emptyCta: string;
+    form: {
+      titleLabel: string;
+      titleHint: string;
+      categoryLabel: string;
+      categoryHint: string;
+      targetLabel: string;
+      currentLabel: string;
+      unitLabel: string;
+      unitHint: string;
+      nextStepLabel: string;
+      nextStepHint: string;
+      deadlineLabel: string;
+    };
+  };
+  habits: {
+    title: string;
+    addHabit: string;
+    habitNameLabel: string;
+    habitNameHint: string;
+    colorLabel: string;
+    cadenceLabel: string;
+    cadenceDaily: string;
+    cadenceWeekly: string;
+    habitColumn: string;
+    streakColumn: string;
+    dayCompletionRow: string;
+    daysShort: string;
+    weeksShort: string;
+    previousWeek: string;
+    nextWeek: string;
+    currentWeek: string;
+    deleteHabitAria: string;
+    toggleCellAria: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    emptyCta: string;
+  };
+  money: {
+    title: string;
+    thisMonthIncome: string;
+    thisMonthExpense: string;
+    thisMonthBalance: string;
+    monthlyChartTitle: string;
+    monthlyChartEmpty: string;
+    income: string;
+    expense: string;
+    transactionsTitle: string;
+    addTransaction: string;
+    formTitle: string;
+    dateLabel: string;
+    amountLabel: string;
+    categoryLabel: string;
+    categoryHint: string;
+    noteLabel: string;
+    noteHint: string;
+    tableDate: string;
+    tableCategory: string;
+    tableNote: string;
+    tableType: string;
+    tableAmount: string;
+    tableActions: string;
+    deleteTransactionAria: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    emptyCta: string;
+  };
+  journal: {
+    title: string;
+    todaySectionTitle: string;
+    editingDatePrefix: string;
+    moodLabel: string;
+    entryLabel: string;
+    entryHint: string;
+    saveEntry: string;
+    updateEntry: string;
+    entriesTitle: string;
+    todayBadge: string;
+    editEntryAria: string;
+    deleteEntryAria: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    emptyCta: string;
+    moods: Record<MoodScore, { emoji: string; label: string }>;
+  };
+  lists: {
+    title: string;
+    tabs: Record<ListKind, string>;
+    addItem: string;
+    itemTitleLabel: string;
+    itemTitleHint: string;
+    itemNoteLabel: string;
+    itemNoteHint: string;
+    deleteItemAria: string;
+    toggleItemAria: string;
+    emptyTitles: Record<ListKind, string>;
+    emptyDescriptions: Record<ListKind, string>;
+    emptyCta: string;
+    kssTitle: string;
+    kssSubtitle: string;
+    kssColumns: Record<KeepStopStartKey, { title: string; hint: string; empty: string }>;
+    kssAddItemAria: string;
+    kssRemoveItemAria: string;
+    kssEditItemAria: string;
+  };
+  auth: {
+    signInWithGoogle: string;
+    loading: string;
+    signInError: string;
+  };
+  settings: {
+    title: string;
+    accountTitle: string;
+    signedInAs: string;
+    signOutButton: string;
+    syncStatusLabel: string;
+    syncStatus: {
+      synced: string;
+      saving: string;
+      offline: string;
+    };
+    preferencesTitle: string;
+    languageLabel: string;
+    languageHint: string;
+    arabic: string;
+    english: string;
+    themeLabel: string;
+    themeHint: string;
+    dark: string;
+    light: string;
+    reminderLabel: string;
+    reminderHint: string;
+    dataTitle: string;
+    exportButton: string;
+    exportHint: string;
+    importButton: string;
+    importHint: string;
+    importSuccess: string;
+    importError: string;
+    clearButton: string;
+    clearHint: string;
+    clearConfirmTitle: string;
+    clearConfirmMessage: string;
+    clearConfirmAction: string;
+    clearSuccess: string;
+  };
+}
+
+export const translations: Record<Language, Dictionary> = {
+  ar: {
+    app: {
+      name: 'لوحة 2027',
+      subtitle: 'مساحتك الشخصية للعام الجديد',
+    },
+    nav: {
+      today: 'اليوم',
+      year2027: '2027',
+      habits: 'العادات',
+      money: 'المال',
+      journal: 'اليوميات',
+      lists: 'القوائم',
+      settings: 'الإعدادات',
+      more: 'المزيد',
+      moreTitle: 'أقسام أخرى',
+      closeMenu: 'إغلاق القائمة',
+    },
+    common: {
+      delete: 'حذف',
+      save: 'حفظ',
+      cancel: 'إلغاء',
+      close: 'إغلاق',
+      optional: 'اختياري',
+      noNotes: '—',
+      percentSymbol: '%',
+    },
+    today: {
+      title: 'اليوم',
+      topTasksTitle: 'أهم ٣ مهام اليوم',
+      topTasksSubtitle: 'ركّز على ما يصنع الفرق الأكبر اليوم',
+      addTask: 'إضافة مهمة',
+      manageTasks: 'عرض جميع المهام',
+      showLess: 'عرض أهم ٣ فقط',
+      emptyTasksTitle: 'لا توجد مهام مستحقة اليوم',
+      emptyTasksDescription: 'أضف أولوية واضحة ليومك لتبدأ بتركيز وهدوء.',
+      emptyTasksCta: 'أضف مهمة لليوم',
+      taskTitleLabel: 'عنوان المهمة',
+      taskTitleHint: 'اكتب المهمة بوضوح',
+      taskRecurrenceLabel: 'التكرار',
+      taskDueDateLabel: 'تاريخ الاستحقاق',
+      recurrence: {
+        once: 'مرة واحدة',
+        daily: 'يومي',
+        weekly: 'أسبوعي',
+        monthly: 'شهري',
+      },
+      habitsTitle: 'عادات اليوم',
+      emptyHabitsTitle: 'لم تضف عادات بعد',
+      emptyHabitsDescription: 'العادات الصغيرة المتكررة تصنع نتائج 2027.',
+      emptyHabitsCta: 'انتقل إلى العادات',
+      goalsNextStepsTitle: 'الخطوة التالية لكل هدف',
+      nextStepPrefix: 'الخطوة التالية:',
+      emptyGoalsTitle: 'لا توجد أهداف لعام 2027 بعد',
+      emptyGoalsDescription: 'حدّد أهدافك وخطوتك التالية لكل منها لتبقى واضحة أمامك.',
+      emptyGoalsCta: 'أنشئ هدفك الأول',
+      journalPromptTitle: 'سطر اليوم',
+      journalPromptQuestion: 'ما أبرز ما تشعر به أو تعلمته اليوم؟',
+      journalPromptHint: 'اكتب سطراً صادقاً عن يومك...',
+      journalSaved: 'تم الحفظ',
+      saveJournal: 'حفظ السطر',
+    },
+    year2027: {
+      title: 'أهداف 2027',
+      daysRemainingLabel: 'الأيام المتبقية في 2027',
+      daysUnit: 'يوم',
+      yearProgressLabel: 'نسبة التقدم في العام',
+      startsInLabel: 'يبدأ عام 2027 خلال',
+      goalsCountLabel: 'الأهداف النشطة',
+      addGoal: 'هدف جديد',
+      editGoal: 'تعديل الهدف',
+      deleteGoalAria: 'حذف الهدف',
+      editGoalAria: 'تعديل الهدف',
+      incrementAria: 'زيادة التقدم',
+      decrementAria: 'تقليل التقدم',
+      nextStepLabel: 'الخطوة التالية',
+      emptyTitle: 'لم تضع أهدافك لعام 2027 بعد',
+      emptyDescription: 'قسّم طموحاتك إلى أهداف قابلة للقياس مع خطوة تالية واضحة.',
+      emptyCta: 'أضف أول هدف',
+      form: {
+        titleLabel: 'عنوان الهدف',
+        titleHint: 'مثال: قراءة كتب في الفكر والتاريخ',
+        categoryLabel: 'الفئة',
+        categoryHint: 'مثال: الصحة، التعلم، العمل، المال',
+        targetLabel: 'الهدف الرقمي',
+        currentLabel: 'التقدم الحالي',
+        unitLabel: 'الوحدة',
+        unitHint: 'مثال: كتاب، ساعة، كيلومتر',
+        nextStepLabel: 'الخطوة التالية',
+        nextStepHint: 'أصغر خطوة عملية يمكنك تنفيذها الآن',
+        deadlineLabel: 'الموعد المستهدف',
+      },
+    },
+    habits: {
+      title: 'العادات',
+      addHabit: 'عادة جديدة',
+      habitNameLabel: 'اسم العادة',
+      habitNameHint: 'مثال: القراءة، المشي، الصلاة في وقتها',
+      colorLabel: 'اللون',
+      cadenceLabel: 'الوتيرة',
+      cadenceDaily: 'يومية',
+      cadenceWeekly: 'أسبوعية',
+      habitColumn: 'العادة',
+      streakColumn: 'السلسلة',
+      dayCompletionRow: 'نسبة الإنجاز',
+      daysShort: 'ي',
+      weeksShort: 'أ',
+      previousWeek: 'الأسبوع السابق',
+      nextWeek: 'الأسبوع التالي',
+      currentWeek: 'هذا الأسبوع',
+      deleteHabitAria: 'حذف العادة',
+      toggleCellAria: 'تبديل حالة العادة',
+      emptyTitle: 'قائمة العادات فارغة',
+      emptyDescription: 'ابدأ بعادة يومية أو أسبوعية بسيطة وتابع سلسلتك أسبوعاً بعد أسبوع.',
+      emptyCta: 'أضف أول عادة',
+    },
+    money: {
+      title: 'المال',
+      thisMonthIncome: 'دخل هذا الشهر',
+      thisMonthExpense: 'مصروف هذا الشهر',
+      thisMonthBalance: 'صافي الرصيد',
+      monthlyChartTitle: 'الدخل مقابل المصروف شهرياً',
+      monthlyChartEmpty: 'أضف معاملات مالية ليظهر الرسم البياني الشهري.',
+      income: 'دخل',
+      expense: 'مصروف',
+      transactionsTitle: 'سجل المعاملات',
+      addTransaction: 'إضافة معاملة',
+      formTitle: 'معاملة جديدة',
+      dateLabel: 'التاريخ',
+      amountLabel: 'المبلغ',
+      categoryLabel: 'الفئة',
+      categoryHint: 'مثال: راتب، طعام، مواصلات، ادخار',
+      noteLabel: 'ملاحظة',
+      noteHint: 'تفاصيل إضافية عند الحاجة',
+      tableDate: 'التاريخ',
+      tableCategory: 'الفئة',
+      tableNote: 'ملاحظة',
+      tableType: 'النوع',
+      tableAmount: 'المبلغ',
+      tableActions: 'إجراء',
+      deleteTransactionAria: 'حذف المعاملة',
+      emptyTitle: 'لا توجد معاملات مسجلة بعد',
+      emptyDescription: 'سجّل دخلك ومصروفاتك بانتظام لتحصل على صورة واضحة لوضعك المالي.',
+      emptyCta: 'سجّل أول معاملة',
+    },
+    journal: {
+      title: 'اليوميات',
+      todaySectionTitle: 'تدوينة اليوم',
+      editingDatePrefix: 'تعديل تدوينة',
+      moodLabel: 'كيف كان مزاجك؟',
+      entryLabel: 'أفكارك وملاحظاتك',
+      entryHint: 'دوّن ما مررت به اليوم بحرية ووضوح...',
+      saveEntry: 'حفظ التدوينة',
+      updateEntry: 'تحديث التدوينة',
+      entriesTitle: 'السجل السابق',
+      todayBadge: 'اليوم',
+      editEntryAria: 'تعديل التدوينة',
+      deleteEntryAria: 'حذف التدوينة',
+      emptyTitle: 'دفتر اليوميات فارغ',
+      emptyDescription: 'بضع جمل يومياً تساعدك على فهم نفسك وتوثيق رحلتك في 2027.',
+      emptyCta: 'اكتب تدوينة اليوم',
+      moods: {
+        1: { emoji: '😞', label: 'مرهق' },
+        2: { emoji: '😕', label: 'متعب' },
+        3: { emoji: '😐', label: 'عادي' },
+        4: { emoji: '🙂', label: 'جيد' },
+        5: { emoji: '😄', label: 'ممتاز' },
+      },
+    },
+    lists: {
+      title: 'القوائم',
+      tabs: {
+        books: 'كتب',
+        movies: 'أفلام',
+        places: 'أماكن',
+        gifts: 'هدايا',
+      },
+      addItem: 'إضافة عنصر',
+      itemTitleLabel: 'العنوان',
+      itemTitleHint: 'اكتب اسم العنصر',
+      itemNoteLabel: 'ملاحظة',
+      itemNoteHint: 'المؤلف، التوصية، أو فكرة سريعة',
+      deleteItemAria: 'حذف العنصر',
+      toggleItemAria: 'تبديل حالة الإنجاز',
+      emptyTitles: {
+        books: 'قائمة الكتب فارغة',
+        movies: 'قائمة الأفلام فارغة',
+        places: 'قائمة الأماكن فارغة',
+        gifts: 'قائمة الهدايا فارغة',
+      },
+      emptyDescriptions: {
+        books: 'احفظ الكتب التي تنوي قراءتها خلال 2027.',
+        movies: 'اجمع الأفلام والوثائقيات التي تريد مشاهدتها.',
+        places: 'دوّن الأماكن والمدن التي تود زيارتها.',
+        gifts: 'سجّل أفكار الهدايا لمن تحب قبل حلول المناسبات.',
+      },
+      emptyCta: 'أضف أول عنصر',
+      kssTitle: 'استمر / توقف / ابدأ',
+      kssSubtitle: 'مراجعة دورية بسيطة لتوجيه عاداتك وقراراتك',
+      kssColumns: {
+        keep: {
+          title: 'استمر',
+          hint: 'شيء ناجح تريد الاستمرار فيه...',
+          empty: 'أضف ما ينجح معك لتستمر عليه.',
+        },
+        stop: {
+          title: 'توقف',
+          hint: 'عادة أو تشتيت تريد التوقف عنه...',
+          empty: 'أضف ما يستهلك وقتك دون فائدة.',
+        },
+        start: {
+          title: 'ابدأ',
+          hint: 'فكرة أو عادة جديدة تريد تجربتها...',
+          empty: 'أضف خطوة جديدة تريد البدء بها.',
+        },
+      },
+      kssAddItemAria: 'إضافة بند',
+      kssRemoveItemAria: 'حذف البند',
+      kssEditItemAria: 'تعديل البند',
+    },
+    auth: {
+      signInWithGoogle: 'الدخول بجوجل',
+      loading: 'جاري التحميل...',
+      signInError: 'تعذر تسجيل الدخول بجوجل. حاول مرة أخرى.',
+    },
+    settings: {
+      title: 'الإعدادات',
+      accountTitle: 'الحساب والمزامنة',
+      signedInAs: 'الحساب المتصل',
+      signOutButton: 'تسجيل الخروج',
+      syncStatusLabel: 'حالة المزامنة',
+      syncStatus: {
+        synced: 'متزامن',
+        saving: 'بيحفظ',
+        offline: 'مش متصل',
+      },
+      preferencesTitle: 'التفضيلات',
+      languageLabel: 'اللغة',
+      languageHint: 'التبديل بين العربية (من اليمين لليسار) والإنجليزية',
+      arabic: 'العربية',
+      english: 'English',
+      themeLabel: 'المظهر',
+      themeHint: 'اختر الوضع الداكن أو الفاتح',
+      dark: 'داكن',
+      light: 'فاتح',
+      reminderLabel: 'وقت التذكير اليومي',
+      reminderHint: 'الوقت المفضل لمراجعة لوحتك اليومية',
+      dataTitle: 'البيانات والنسخ الاحتياطي',
+      exportButton: 'تصدير JSON',
+      exportHint: 'احفظ نسخة احتياطية كاملة من بياناتك على جهازك',
+      importButton: 'استيراد JSON',
+      importHint: 'استرجع بياناتك من ملف نسخة احتياطية سابق',
+      importSuccess: 'تم استيراد البيانات بنجاح.',
+      importError: 'تعذر قراءة الملف. تأكد من أنه ملف JSON صالح من هذه اللوحة.',
+      clearButton: 'مسح جميع البيانات',
+      clearHint: 'إعادة ضبط اللوحة وحذف جميع السجلات المحلية',
+      clearConfirmTitle: 'تأكيد مسح البيانات',
+      clearConfirmMessage: 'سيتم حذف جميع الأهداف والعادات والمهام والمعاملات واليوميات والقوائم نهائياً من هذا المتصفح.',
+      clearConfirmAction: 'نعم، امسح الكل',
+      clearSuccess: 'تم مسح جميع البيانات وإعادة الضبط.',
+    },
+  },
+  en: {
+    app: {
+      name: '2027 Life',
+      subtitle: 'Your personal space for the year ahead',
+    },
+    nav: {
+      today: 'Today',
+      year2027: '2027',
+      habits: 'Habits',
+      money: 'Money',
+      journal: 'Journal',
+      lists: 'Lists',
+      settings: 'Settings',
+      more: 'More',
+      moreTitle: 'More sections',
+      closeMenu: 'Close menu',
+    },
+    common: {
+      delete: 'Delete',
+      save: 'Save',
+      cancel: 'Cancel',
+      close: 'Close',
+      optional: 'Optional',
+      noNotes: '—',
+      percentSymbol: '%',
+    },
+    today: {
+      title: 'Today',
+      topTasksTitle: 'Top 3 priorities today',
+      topTasksSubtitle: 'Focus on the three things that matter most',
+      addTask: 'Add task',
+      manageTasks: 'Show all tasks',
+      showLess: 'Show top 3 only',
+      emptyTasksTitle: 'No tasks due today',
+      emptyTasksDescription: 'Add a clear priority to start your day with focus.',
+      emptyTasksCta: 'Add a task for today',
+      taskTitleLabel: 'Task title',
+      taskTitleHint: 'Write a clear, actionable task',
+      taskRecurrenceLabel: 'Recurrence',
+      taskDueDateLabel: 'Due date',
+      recurrence: {
+        once: 'Once',
+        daily: 'Daily',
+        weekly: 'Weekly',
+        monthly: 'Monthly',
+      },
+      habitsTitle: "Today's habits",
+      emptyHabitsTitle: 'No habits tracked yet',
+      emptyHabitsDescription: 'Small daily actions compound across 2027.',
+      emptyHabitsCta: 'Go to Habits',
+      goalsNextStepsTitle: 'Next step per goal',
+      nextStepPrefix: 'Next step:',
+      emptyGoalsTitle: 'No 2027 goals yet',
+      emptyGoalsDescription: 'Define your goals and next steps to keep momentum clear.',
+      emptyGoalsCta: 'Create your first goal',
+      journalPromptTitle: 'One-line journal',
+      journalPromptQuestion: 'What stood out or stayed with you today?',
+      journalPromptHint: 'Write one honest line about today...',
+      journalSaved: 'Saved',
+      saveJournal: 'Save line',
+    },
+    year2027: {
+      title: '2027 Goals',
+      daysRemainingLabel: 'Days remaining in 2027',
+      daysUnit: 'days',
+      yearProgressLabel: 'Year progress',
+      startsInLabel: '2027 starts in',
+      goalsCountLabel: 'Active goals',
+      addGoal: 'New goal',
+      editGoal: 'Edit goal',
+      deleteGoalAria: 'Delete goal',
+      editGoalAria: 'Edit goal',
+      incrementAria: 'Increase progress',
+      decrementAria: 'Decrease progress',
+      nextStepLabel: 'Next step',
+      emptyTitle: 'No goals set for 2027 yet',
+      emptyDescription: 'Turn your ambitions into measurable goals with a clear next step.',
+      emptyCta: 'Add your first goal',
+      form: {
+        titleLabel: 'Goal title',
+        titleHint: 'e.g. Read non-fiction books',
+        categoryLabel: 'Category',
+        categoryHint: 'e.g. Health, Learning, Career, Finance',
+        targetLabel: 'Target',
+        currentLabel: 'Current',
+        unitLabel: 'Unit',
+        unitHint: 'e.g. books, hours, km',
+        nextStepLabel: 'Next step',
+        nextStepHint: 'Smallest concrete action you can take next',
+        deadlineLabel: 'Deadline',
+      },
+    },
+    habits: {
+      title: 'Habits',
+      addHabit: 'New habit',
+      habitNameLabel: 'Habit name',
+      habitNameHint: 'e.g. Reading, Morning walk, Journaling',
+      colorLabel: 'Color',
+      cadenceLabel: 'Cadence',
+      cadenceDaily: 'Daily',
+      cadenceWeekly: 'Weekly',
+      habitColumn: 'Habit',
+      streakColumn: 'Streak',
+      dayCompletionRow: 'Completion',
+      daysShort: 'd',
+      weeksShort: 'w',
+      previousWeek: 'Previous week',
+      nextWeek: 'Next week',
+      currentWeek: 'This week',
+      deleteHabitAria: 'Delete habit',
+      toggleCellAria: 'Toggle habit log',
+      emptyTitle: 'No habits yet',
+      emptyDescription: 'Start with one simple daily or weekly habit and build your streak.',
+      emptyCta: 'Add your first habit',
+    },
+    money: {
+      title: 'Money',
+      thisMonthIncome: 'This month income',
+      thisMonthExpense: 'This month expense',
+      thisMonthBalance: 'Net balance',
+      monthlyChartTitle: 'Monthly income vs expense',
+      monthlyChartEmpty: 'Add transactions to see your monthly overview chart.',
+      income: 'Income',
+      expense: 'Expense',
+      transactionsTitle: 'Transactions',
+      addTransaction: 'Add transaction',
+      formTitle: 'New transaction',
+      dateLabel: 'Date',
+      amountLabel: 'Amount',
+      categoryLabel: 'Category',
+      categoryHint: 'e.g. Salary, Groceries, Transport, Savings',
+      noteLabel: 'Note',
+      noteHint: 'Optional context',
+      tableDate: 'Date',
+      tableCategory: 'Category',
+      tableNote: 'Note',
+      tableType: 'Type',
+      tableAmount: 'Amount',
+      tableActions: 'Action',
+      deleteTransactionAria: 'Delete transaction',
+      emptyTitle: 'No transactions recorded yet',
+      emptyDescription: 'Log your income and expenses to stay on top of your monthly balance.',
+      emptyCta: 'Record first transaction',
+    },
+    journal: {
+      title: 'Journal',
+      todaySectionTitle: "Today's entry",
+      editingDatePrefix: 'Editing entry for',
+      moodLabel: 'How is your mood?',
+      entryLabel: 'Thoughts & reflections',
+      entryHint: 'Write freely about your day...',
+      saveEntry: 'Save entry',
+      updateEntry: 'Update entry',
+      entriesTitle: 'Past entries',
+      todayBadge: 'Today',
+      editEntryAria: 'Edit entry',
+      deleteEntryAria: 'Delete entry',
+      emptyTitle: 'Your journal is empty',
+      emptyDescription: 'A few honest lines a day build clarity across your 2027 journey.',
+      emptyCta: "Write today's entry",
+      moods: {
+        1: { emoji: '😞', label: 'Drained' },
+        2: { emoji: '😕', label: 'Low' },
+        3: { emoji: '😐', label: 'Okay' },
+        4: { emoji: '🙂', label: 'Good' },
+        5: { emoji: '😄', label: 'Great' },
+      },
+    },
+    lists: {
+      title: 'Lists',
+      tabs: {
+        books: 'Books',
+        movies: 'Movies',
+        places: 'Places',
+        gifts: 'Gifts',
+      },
+      addItem: 'Add item',
+      itemTitleLabel: 'Title',
+      itemTitleHint: 'Enter item name',
+      itemNoteLabel: 'Note',
+      itemNoteHint: 'Author, recommendation, or quick note',
+      deleteItemAria: 'Delete item',
+      toggleItemAria: 'Toggle done',
+      emptyTitles: {
+        books: 'No books saved yet',
+        movies: 'No movies saved yet',
+        places: 'No places saved yet',
+        gifts: 'No gift ideas yet',
+      },
+      emptyDescriptions: {
+        books: 'Collect the books you want to read in 2027.',
+        movies: 'Keep track of films and documentaries to watch.',
+        places: 'Note the cities, cafes, and places you want to visit.',
+        gifts: 'Save thoughtful gift ideas before occasions arrive.',
+      },
+      emptyCta: 'Add first item',
+      kssTitle: 'Keep / Stop / Start',
+      kssSubtitle: 'A simple check-in to refine your habits and decisions',
+      kssColumns: {
+        keep: {
+          title: 'Keep',
+          hint: 'Something working well to keep...',
+          empty: 'Add what is working well for you.',
+        },
+        stop: {
+          title: 'Stop',
+          hint: 'A drain or habit to stop...',
+          empty: 'Add what you want to let go of.',
+        },
+        start: {
+          title: 'Start',
+          hint: 'A new habit or idea to start...',
+          empty: 'Add something new to try.',
+        },
+      },
+      kssAddItemAria: 'Add entry',
+      kssRemoveItemAria: 'Remove entry',
+      kssEditItemAria: 'Edit entry',
+    },
+    auth: {
+      signInWithGoogle: 'Sign in with Google',
+      loading: 'Loading...',
+      signInError: 'Could not sign in with Google. Please try again.',
+    },
+    settings: {
+      title: 'Settings',
+      accountTitle: 'Account & sync',
+      signedInAs: 'Signed in as',
+      signOutButton: 'Sign out',
+      syncStatusLabel: 'Sync status',
+      syncStatus: {
+        synced: 'Synced',
+        saving: 'Saving',
+        offline: 'Offline',
+      },
+      preferencesTitle: 'Preferences',
+      languageLabel: 'Language',
+      languageHint: 'Switch between Arabic (RTL) and English (LTR)',
+      arabic: 'العربية',
+      english: 'English',
+      themeLabel: 'Theme',
+      themeHint: 'Choose dark or light appearance',
+      dark: 'Dark',
+      light: 'Light',
+      reminderLabel: 'Daily reminder time',
+      reminderHint: 'Preferred time for your daily check-in',
+      dataTitle: 'Data & backup',
+      exportButton: 'Export JSON',
+      exportHint: 'Download a full backup of your dashboard data',
+      importButton: 'Import JSON',
+      importHint: 'Restore your dashboard from a previous JSON backup',
+      importSuccess: 'Data imported successfully.',
+      importError: 'Could not read file. Make sure it is a valid dashboard JSON backup.',
+      clearButton: 'Clear all data',
+      clearHint: 'Reset the dashboard and erase all local records',
+      clearConfirmTitle: 'Confirm data reset',
+      clearConfirmMessage: 'This will permanently delete all goals, habits, tasks, transactions, journal entries, and lists from this browser.',
+      clearConfirmAction: 'Yes, clear all',
+      clearSuccess: 'All data cleared and reset.',
+    },
+  },
+};
