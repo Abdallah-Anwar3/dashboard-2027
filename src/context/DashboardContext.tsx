@@ -18,8 +18,11 @@ import { auth, db, googleProvider } from '../firebase';
 import { translations, type Dictionary } from '../i18n';
 import {
   createInitialData,
+  hasDashboardContent,
   loadDashboardData,
+  loadOwnerUid,
   saveDashboardData,
+  saveOwnerUid,
   validateDashboardData,
 } from '../storage';
 import type {
@@ -35,7 +38,14 @@ import type {
 } from '../types';
 import { createId, isTaskDone, todayKey } from '../utils/metrics';
 
-export type SyncStatus = 'synced' | 'saving' | 'offline';
+export type SyncStatus = 'synced' | 'saving' | 'offline' | 'error';
+export type SyncConflictChoice = 'cloud' | 'local';
+
+interface PendingSyncConflict {
+  uid: string;
+  localData: DashboardData;
+  remoteData: DashboardData;
+}
 
 interface DashboardContextValue {
   data: DashboardData;
@@ -44,6 +54,9 @@ interface DashboardContextValue {
   authLoading: boolean;
   authError: boolean;
   syncStatus: SyncStatus;
+  hasSyncConflict: boolean;
+  resolvingConflict: boolean;
+  resolveSyncConflict: (choice: SyncConflictChoice) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
   addGoal: (goal: Omit<Goal, 'id'>) => void;
@@ -88,7 +101,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
     typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced'
   );
-  const [hydrationVersion, setHydrationVersion] = useState(0);
+  const [syncReadyUid, setSyncReadyUid] = useState<string | null>(null);
+  const [pendingSyncConflict, setPendingSyncConflict] =
+    useState<PendingSyncConflict | null>(null);
+  const [resolvingConflict, setResolvingConflict] = useState(false);
 
   const latestDataRef = useRef<DashboardData>(data);
   const hydratedUidRef = useRef<string | null>(null);
@@ -98,7 +114,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     latestDataRef.current = data;
     saveDashboardData(data);
-  }, [data]);
+    if (user && hydratedUidRef.current === user.uid) {
+      saveOwnerUid(user.uid);
+    }
+  }, [data, user]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -135,6 +154,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     if (!user) {
       hydratedUidRef.current = null;
       lastSyncedJsonRef.current = '';
+      setSyncReadyUid(null);
+      setPendingSyncConflict(null);
+      setResolvingConflict(false);
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -144,32 +166,73 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true;
-    let unsubscribeSnapshot: (() => void) | null = null;
     const docRef = getUserDocRef(user.uid);
+    const storedOwnerUid = loadOwnerUid();
+    const isLocalOwnedByCurrentUser =
+      !storedOwnerUid || storedOwnerUid === user.uid;
 
     const startSync = async () => {
+      let hadError = false;
+
       try {
         const snapshot = await getDoc(docRef);
         if (!active) {
           return;
         }
+
         if (snapshot.exists()) {
           const remote = validateDashboardData(snapshot.data());
           if (remote) {
             const remoteJson = JSON.stringify(remote);
+            const localData = latestDataRef.current;
+            const localJson = JSON.stringify(localData);
+
+            if (
+              isLocalOwnedByCurrentUser &&
+              hasDashboardContent(localData) &&
+              hasDashboardContent(remote) &&
+              localJson !== remoteJson
+            ) {
+              setPendingSyncConflict({
+                uid: user.uid,
+                localData,
+                remoteData: remote,
+              });
+              return;
+            }
+
             lastSyncedJsonRef.current = remoteJson;
             setData(remote);
             saveDashboardData(remote);
+            saveOwnerUid(user.uid);
           }
-        } else {
+        } else if (isLocalOwnedByCurrentUser) {
           const localJson = JSON.stringify(latestDataRef.current);
-          lastSyncedJsonRef.current = localJson;
+          saveOwnerUid(user.uid);
           setSyncStatus(navigator.onLine ? 'saving' : 'offline');
           await setDoc(docRef, JSON.parse(localJson));
+          if (active) {
+            lastSyncedJsonRef.current = localJson;
+          }
+        } else {
+          const fresh = createInitialData();
+          const freshJson = JSON.stringify(fresh);
+          lastSyncedJsonRef.current = freshJson;
+          setData(fresh);
+          saveDashboardData(fresh);
+          saveOwnerUid(user.uid);
         }
       } catch {
-        if (active && !navigator.onLine) {
-          setSyncStatus('offline');
+        hadError = true;
+        if (active) {
+          if (!isLocalOwnedByCurrentUser) {
+            const fresh = createInitialData();
+            lastSyncedJsonRef.current = JSON.stringify(fresh);
+            setData(fresh);
+            saveDashboardData(fresh);
+            saveOwnerUid(user.uid);
+          }
+          setSyncStatus(navigator.onLine ? 'error' : 'offline');
         }
       }
 
@@ -178,42 +241,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
 
       hydratedUidRef.current = user.uid;
-      setHydrationVersion((v) => v + 1);
-      setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-
-      unsubscribeSnapshot = onSnapshot(
-        docRef,
-        { includeMetadataChanges: true },
-        (snap) => {
-          if (!active) {
-            return;
-          }
-          if (!navigator.onLine) {
-            setSyncStatus('offline');
-          } else if (snap.metadata.hasPendingWrites) {
-            setSyncStatus('saving');
-          } else {
-            setSyncStatus('synced');
-          }
-
-          if (snap.exists() && !snap.metadata.hasPendingWrites) {
-            const remote = validateDashboardData(snap.data());
-            if (remote) {
-              const remoteJson = JSON.stringify(remote);
-              if (remoteJson !== lastSyncedJsonRef.current) {
-                lastSyncedJsonRef.current = remoteJson;
-                setData(remote);
-                saveDashboardData(remote);
-              }
-            }
-          }
-        },
-        () => {
-          if (active && !navigator.onLine) {
-            setSyncStatus('offline');
-          }
-        }
-      );
+      setSyncReadyUid(user.uid);
+      if (!hadError) {
+        setSyncStatus(navigator.onLine ? 'synced' : 'offline');
+      }
     };
 
     void startSync();
@@ -221,16 +252,70 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       hydratedUidRef.current = null;
+      setSyncReadyUid(null);
+      setPendingSyncConflict(null);
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
-      unsubscribeSnapshot?.();
     };
   }, [user]);
 
   useEffect(() => {
-    if (!user || hydratedUidRef.current !== user.uid) {
+    if (!syncReadyUid) {
+      return;
+    }
+
+    let active = true;
+    const docRef = getUserDocRef(syncReadyUid);
+
+    const unsubscribeSnapshot = onSnapshot(
+      docRef,
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (!active) {
+          return;
+        }
+        if (!navigator.onLine) {
+          setSyncStatus('offline');
+        } else if (snap.metadata.hasPendingWrites) {
+          setSyncStatus('saving');
+        } else {
+          setSyncStatus('synced');
+        }
+
+        if (snap.exists() && !snap.metadata.hasPendingWrites) {
+          const remote = validateDashboardData(snap.data());
+          if (remote) {
+            const remoteJson = JSON.stringify(remote);
+            if (remoteJson !== lastSyncedJsonRef.current) {
+              lastSyncedJsonRef.current = remoteJson;
+              setData(remote);
+              saveDashboardData(remote);
+              saveOwnerUid(syncReadyUid);
+            }
+          }
+        }
+      },
+      () => {
+        if (active) {
+          setSyncStatus('error');
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubscribeSnapshot();
+    };
+  }, [syncReadyUid]);
+
+  useEffect(() => {
+    if (
+      !user ||
+      hydratedUidRef.current !== user.uid ||
+      syncReadyUid !== user.uid
+    ) {
       return;
     }
 
@@ -248,17 +333,18 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const docRef = getUserDocRef(user.uid);
     debounceTimerRef.current = window.setTimeout(() => {
       debounceTimerRef.current = null;
-      lastSyncedJsonRef.current = serialized;
       void setDoc(docRef, JSON.parse(serialized))
         .then(() => {
-          if (navigator.onLine && lastSyncedJsonRef.current === serialized) {
+          lastSyncedJsonRef.current = serialized;
+          if (
+            navigator.onLine &&
+            JSON.stringify(latestDataRef.current) === serialized
+          ) {
             setSyncStatus('synced');
           }
         })
         .catch(() => {
-          if (!navigator.onLine) {
-            setSyncStatus('offline');
-          }
+          setSyncStatus(navigator.onLine ? 'error' : 'offline');
         });
     }, 1000);
 
@@ -268,7 +354,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         debounceTimerRef.current = null;
       }
     };
-  }, [data, user, hydrationVersion]);
+  }, [data, user, syncReadyUid]);
 
   const value = useMemo<DashboardContextValue>(() => {
     const t = translations[data.settings.lang];
@@ -280,6 +366,53 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       authLoading,
       authError,
       syncStatus,
+      hasSyncConflict: pendingSyncConflict !== null,
+      resolvingConflict,
+      resolveSyncConflict: async (choice) => {
+        if (
+          !pendingSyncConflict ||
+          !user ||
+          pendingSyncConflict.uid !== user.uid ||
+          resolvingConflict
+        ) {
+          return;
+        }
+
+        setResolvingConflict(true);
+        const { localData, remoteData } = pendingSyncConflict;
+
+        if (choice === 'cloud') {
+          const remoteJson = JSON.stringify(remoteData);
+          lastSyncedJsonRef.current = remoteJson;
+          setData(remoteData);
+          saveDashboardData(remoteData);
+          saveOwnerUid(user.uid);
+          setPendingSyncConflict(null);
+          hydratedUidRef.current = user.uid;
+          setSyncReadyUid(user.uid);
+          setSyncStatus(navigator.onLine ? 'synced' : 'offline');
+          setResolvingConflict(false);
+          return;
+        }
+
+        const localJson = JSON.stringify(localData);
+        saveDashboardData(localData);
+        saveOwnerUid(user.uid);
+        setSyncStatus(navigator.onLine ? 'saving' : 'offline');
+
+        try {
+          await setDoc(getUserDocRef(user.uid), JSON.parse(localJson));
+          lastSyncedJsonRef.current = localJson;
+          setSyncStatus(navigator.onLine ? 'synced' : 'offline');
+        } catch {
+          setSyncStatus(navigator.onLine ? 'error' : 'offline');
+        } finally {
+          setPendingSyncConflict(null);
+          hydratedUidRef.current = user.uid;
+          setSyncReadyUid(user.uid);
+          setResolvingConflict(false);
+        }
+      },
       signInWithGoogle: async () => {
         setAuthError(false);
         try {
@@ -294,6 +427,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           debounceTimerRef.current = null;
         }
         hydratedUidRef.current = null;
+        setSyncReadyUid(null);
+        setPendingSyncConflict(null);
         await signOut(auth);
       },
       addGoal: (goal) =>
@@ -466,7 +601,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         }));
       },
     };
-  }, [data, user, authLoading, authError, syncStatus]);
+  }, [
+    data,
+    user,
+    authLoading,
+    authError,
+    syncStatus,
+    pendingSyncConflict,
+    resolvingConflict,
+  ]);
 
   return (
     <DashboardContext.Provider value={value}>

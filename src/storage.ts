@@ -1,6 +1,39 @@
 import type { DashboardData, Task } from './types';
 
 export const STORAGE_KEY = 'life_dashboard_2027_v1';
+export const OWNER_UID_STORAGE_KEY = 'life_dashboard_2027_uid';
+
+export function hasDashboardContent(data: DashboardData): boolean {
+  return (
+    data.goals.length > 0 ||
+    data.habits.length > 0 ||
+    data.tasks.length > 0 ||
+    data.transactions.length > 0 ||
+    data.journal.length > 0 ||
+    data.listItems.length > 0
+  );
+}
+
+export function loadOwnerUid(): string | null {
+  try {
+    const uid = window.localStorage.getItem(OWNER_UID_STORAGE_KEY);
+    return uid && uid.trim().length > 0 ? uid : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveOwnerUid(uid: string | null): void {
+  try {
+    if (uid) {
+      window.localStorage.setItem(OWNER_UID_STORAGE_KEY, uid);
+    } else {
+      window.localStorage.removeItem(OWNER_UID_STORAGE_KEY);
+    }
+  } catch {
+    return;
+  }
+}
 
 export function createInitialData(): DashboardData {
   return {

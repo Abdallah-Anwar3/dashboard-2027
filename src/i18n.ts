@@ -181,6 +181,10 @@ export interface Dictionary {
     signInWithGoogle: string;
     loading: string;
     signInError: string;
+    conflictTitle: string;
+    conflictMessage: string;
+    useCloudButton: string;
+    uploadLocalButton: string;
   };
   settings: {
     title: string;
@@ -192,6 +196,7 @@ export interface Dictionary {
       synced: string;
       saving: string;
       offline: string;
+      error: string;
     };
     preferencesTitle: string;
     languageLabel: string;
@@ -444,6 +449,11 @@ export const translations: Record<Language, Dictionary> = {
       signInWithGoogle: 'الدخول بجوجل',
       loading: 'جاري التحميل...',
       signInError: 'تعذر تسجيل الدخول بجوجل. حاول مرة أخرى.',
+      conflictTitle: 'تعارض في البيانات',
+      conflictMessage:
+        'توجد بيانات محفوظة على هذا الجهاز وبيانات مختلفة على السحابة. اختر النسخة التي تريد الاحتفاظ بها للمتابعة.',
+      useCloudButton: 'استخدم داتا السحابة',
+      uploadLocalButton: 'ارفع داتا الجهاز',
     },
     settings: {
       title: 'الإعدادات',
@@ -455,6 +465,7 @@ export const translations: Record<Language, Dictionary> = {
         synced: 'متزامن',
         saving: 'بيحفظ',
         offline: 'مش متصل',
+        error: 'فيه مشكلة في المزامنة',
       },
       preferencesTitle: 'التفضيلات',
       languageLabel: 'اللغة',
@@ -705,6 +716,11 @@ export const translations: Record<Language, Dictionary> = {
       signInWithGoogle: 'Sign in with Google',
       loading: 'Loading...',
       signInError: 'Could not sign in with Google. Please try again.',
+      conflictTitle: 'Data conflict',
+      conflictMessage:
+        'This device and your cloud account both have saved data that differ. Choose which copy to keep to continue.',
+      useCloudButton: 'Use cloud data',
+      uploadLocalButton: 'Upload device data',
     },
     settings: {
       title: 'Settings',
@@ -716,6 +732,7 @@ export const translations: Record<Language, Dictionary> = {
         synced: 'Synced',
         saving: 'Saving',
         offline: 'Offline',
+        error: 'Sync error',
       },
       preferencesTitle: 'Preferences',
       languageLabel: 'Language',

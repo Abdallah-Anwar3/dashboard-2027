@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Layout } from './components/Layout';
+import { SyncConflictModal } from './components/SyncConflictModal';
 import { DashboardProvider, useDashboard } from './context/DashboardContext';
 import { AuthScreen } from './screens/AuthScreen';
 import { HabitsScreen } from './screens/HabitsScreen';
@@ -47,9 +48,12 @@ function DashboardRouter() {
   };
 
   return (
-    <Layout activeScreen={activeScreen} onNavigate={setActiveScreen}>
-      {renderScreen()}
-    </Layout>
+    <>
+      <Layout activeScreen={activeScreen} onNavigate={setActiveScreen}>
+        {renderScreen()}
+      </Layout>
+      <SyncConflictModal />
+    </>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react';
 import {
+  AlertCircle,
   Cloud,
   CloudOff,
   Download,
@@ -72,6 +73,9 @@ export function SettingsScreen() {
     if (syncStatus === 'offline') {
       return <CloudOff className="h-3.5 w-3.5 text-slate-400" />;
     }
+    if (syncStatus === 'error') {
+      return <AlertCircle className="h-3.5 w-3.5 text-rose-500" />;
+    }
     return <Cloud className="h-3.5 w-3.5 text-emerald-500" />;
   };
 
@@ -126,7 +130,13 @@ export function SettingsScreen() {
             <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
               {t.settings.syncStatusLabel}
             </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300">
+            <span
+              className={`inline-flex items-center gap-1.5 text-sm font-medium ${
+                syncStatus === 'error'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
               {renderSyncIcon()}
               <span>{t.settings.syncStatus[syncStatus]}</span>
             </span>
