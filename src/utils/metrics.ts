@@ -245,6 +245,92 @@ export function computeMonthlySeries(
   return buckets;
 }
 
+export function isFriday(dateStr = todayKey()): boolean {
+  return dayjs(dateStr).day() === 5;
+}
+
+export function getReviewWeekRange(referenceDate = dayjs()): {
+  weekStart: string;
+  weekEnd: string;
+} {
+  const day = referenceDate.startOf('day');
+  const daysSinceFriday = (day.day() + 2) % 7;
+  const friday = day.subtract(daysSinceFriday, 'day');
+  const thursday = friday.add(6, 'day');
+  return {
+    weekStart: friday.format('YYYY-MM-DD'),
+    weekEnd: thursday.format('YYYY-MM-DD'),
+  };
+}
+
+export interface WeeklyReviewSummary {
+  habitsCompleted: number;
+  habitsPossible: number;
+  habitsPercent: number;
+  tasksDone: number;
+  movedGoals: Goal[];
+}
+
+export function computeWeeklyReviewSummary(
+  habits: Habit[],
+  habitLogs: HabitLog[],
+  tasks: Task[],
+  goals: Goal[],
+  weekStart: string,
+  weekEnd: string
+): WeeklyReviewSummary {
+  let habitsCompleted = 0;
+  let habitsPossible = 0;
+
+  for (const habit of habits) {
+    const weekDatesForHabit = new Set(
+      habitLogs
+        .filter(
+          (log) =>
+            log.habitId === habit.id &&
+            log.date >= weekStart &&
+            log.date <= weekEnd
+        )
+        .map((log) => log.date)
+    );
+
+    if (habit.cadence === 'daily') {
+      habitsPossible += 7;
+      habitsCompleted += weekDatesForHabit.size;
+    } else {
+      habitsPossible += 1;
+      habitsCompleted += weekDatesForHabit.size > 0 ? 1 : 0;
+    }
+  }
+
+  const habitsPercent =
+    habitsPossible > 0
+      ? Math.round((habitsCompleted / habitsPossible) * 100)
+      : 0;
+
+  const tasksDone = tasks.filter(
+    (task) =>
+      Boolean(task.lastDoneDate) &&
+      (task.lastDoneDate as string) >= weekStart &&
+      (task.lastDoneDate as string) <= weekEnd
+  ).length;
+
+  const movedGoals = goals.filter(
+    (goal) =>
+      Boolean(goal.lastProgressDate) &&
+      (goal.lastProgressDate as string) >= weekStart &&
+      (goal.lastProgressDate as string) <= weekEnd
+  );
+
+  return {
+    habitsCompleted,
+    habitsPossible,
+    habitsPercent,
+    tasksDone,
+    movedGoals,
+  };
+}
+
 export function formatAmount(amount: number, lang: Language): string {
   return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', {
     maximumFractionDigits: 2,

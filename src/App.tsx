@@ -7,6 +7,7 @@ import { HabitsScreen } from './screens/HabitsScreen';
 import { JournalScreen } from './screens/JournalScreen';
 import { ListsScreen } from './screens/ListsScreen';
 import { MoneyScreen } from './screens/MoneyScreen';
+import { ReviewScreen } from './screens/ReviewScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { YearScreen } from './screens/YearScreen';
@@ -40,6 +41,8 @@ function DashboardRouter() {
         return <MoneyScreen />;
       case 'journal':
         return <JournalScreen />;
+      case 'review':
+        return <ReviewScreen />;
       case 'lists':
         return <ListsScreen />;
       case 'settings':

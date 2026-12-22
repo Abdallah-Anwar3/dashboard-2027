@@ -32,6 +32,7 @@ import type {
   JournalEntry,
   KeepStopStartKey,
   ListItem,
+  Review,
   Settings,
   Task,
   Transaction,
@@ -72,6 +73,7 @@ interface DashboardContextValue {
   deleteTransaction: (id: string) => void;
   upsertJournalEntry: (entry: JournalEntry) => void;
   deleteJournalEntry: (date: string) => void;
+  upsertReview: (review: Review) => void;
   addListItem: (item: Omit<ListItem, 'id'>) => void;
   toggleListItem: (id: string) => void;
   deleteListItem: (id: string) => void;
@@ -434,12 +436,31 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       addGoal: (goal) =>
         setData((prev) => ({
           ...prev,
-          goals: [...prev.goals, { ...goal, id: createId() }],
+          goals: [
+            ...prev.goals,
+            {
+              ...goal,
+              id: createId(),
+              lastProgressDate:
+                goal.current > 0 ? todayKey() : goal.lastProgressDate,
+            },
+          ],
         })),
       updateGoal: (goal) =>
         setData((prev) => ({
           ...prev,
-          goals: prev.goals.map((item) => (item.id === goal.id ? goal : item)),
+          goals: prev.goals.map((item) => {
+            if (item.id !== goal.id) {
+              return item;
+            }
+            const currentChanged = item.current !== goal.current;
+            return {
+              ...goal,
+              lastProgressDate: currentChanged
+                ? todayKey()
+                : item.lastProgressDate,
+            };
+          }),
         })),
       deleteGoal: (id) =>
         setData((prev) => ({
@@ -526,6 +547,23 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ...prev,
           journal: prev.journal.filter((item) => item.date !== date),
         })),
+      upsertReview: (review) =>
+        setData((prev) => {
+          const exists = prev.reviews.some(
+            (item) => item.weekStart === review.weekStart
+          );
+          const nextReviews = exists
+            ? prev.reviews.map((item) =>
+                item.weekStart === review.weekStart ? review : item
+              )
+            : [review, ...prev.reviews];
+          return {
+            ...prev,
+            reviews: nextReviews.sort((a, b) =>
+              b.weekStart.localeCompare(a.weekStart)
+            ),
+          };
+        }),
       addListItem: (item) =>
         setData((prev) => ({
           ...prev,

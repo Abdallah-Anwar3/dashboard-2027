@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarCheck,
   CheckSquare,
+  ClipboardCheck,
   ListTodo,
   MoreHorizontal,
   Settings,
@@ -26,6 +27,7 @@ const ALL_NAV_ITEMS: { id: ScreenId; icon: typeof Sun }[] = [
   { id: 'habits', icon: CheckSquare },
   { id: 'money', icon: Wallet },
   { id: 'journal', icon: BookOpen },
+  { id: 'review', icon: ClipboardCheck },
   { id: 'lists', icon: ListTodo },
   { id: 'settings', icon: Settings },
 ];
@@ -39,6 +41,7 @@ const MOBILE_PRIMARY_ITEMS: { id: ScreenId; icon: typeof Sun }[] = [
 
 const MORE_ITEMS: { id: ScreenId; icon: typeof Sun }[] = [
   { id: 'journal', icon: BookOpen },
+  { id: 'review', icon: ClipboardCheck },
   { id: 'lists', icon: ListTodo },
   { id: 'settings', icon: Settings },
 ];

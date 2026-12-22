@@ -12,6 +12,7 @@ export type ScreenId =
   | 'habits'
   | 'money'
   | 'journal'
+  | 'review'
   | 'lists'
   | 'settings';
 
@@ -24,6 +25,7 @@ export interface Goal {
   unit: string;
   nextStep: string;
   deadline?: string;
+  lastProgressDate?: string;
 }
 
 export interface Habit {
@@ -61,6 +63,13 @@ export interface JournalEntry {
   text: string;
 }
 
+export interface Review {
+  weekStart: string;
+  moved: string;
+  stalled: string;
+  next: string;
+}
+
 export interface ListItem {
   id: string;
   list: ListKind;
@@ -89,6 +98,7 @@ export interface DashboardData {
   tasks: Task[];
   transactions: Transaction[];
   journal: JournalEntry[];
+  reviews: Review[];
   listItems: ListItem[];
   keepStopStart: KeepStopStart;
   settings: Settings;

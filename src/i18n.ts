@@ -55,6 +55,9 @@ export interface Dictionary {
     journalPromptHint: string;
     journalSaved: string;
     saveJournal: string;
+    fridayBannerTitle: string;
+    fridayBannerCta: string;
+    fridayBannerDismissAria: string;
   };
   year2027: {
     title: string;
@@ -157,6 +160,27 @@ export interface Dictionary {
     emptyCta: string;
     moods: Record<MoodScore, { emoji: string; label: string }>;
   };
+  review: {
+    title: string;
+    habitsMetricLabel: string;
+    tasksMetricLabel: string;
+    movedGoalsLabel: string;
+    noMovedGoals: string;
+    formTitle: string;
+    editingWeekPrefix: string;
+    movedLabel: string;
+    stalledLabel: string;
+    nextLabel: string;
+    saveReview: string;
+    updateReview: string;
+    savedNotice: string;
+    pastReviewsTitle: string;
+    currentWeekBadge: string;
+    editReviewAria: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    emptyCta: string;
+  };
   lists: {
     title: string;
     tabs: Record<ListKind, string>;
@@ -237,6 +261,7 @@ export const translations: Record<Language, Dictionary> = {
       habits: 'العادات',
       money: 'المال',
       journal: 'اليوميات',
+      review: 'المراجعة',
       lists: 'القوائم',
       settings: 'الإعدادات',
       more: 'المزيد',
@@ -286,6 +311,9 @@ export const translations: Record<Language, Dictionary> = {
       journalPromptHint: 'اكتب سطراً صادقاً عن يومك...',
       journalSaved: 'تم الحفظ',
       saveJournal: 'حفظ السطر',
+      fridayBannerTitle: 'النهارده الجمعة — وقت المراجعة الأسبوعية',
+      fridayBannerCta: 'ابدأ المراجعة',
+      fridayBannerDismissAria: 'إخفاء التنبيه اليوم',
     },
     year2027: {
       title: 'أهداف 2027',
@@ -393,6 +421,28 @@ export const translations: Record<Language, Dictionary> = {
         4: { emoji: '🙂', label: 'جيد' },
         5: { emoji: '😄', label: 'ممتاز' },
       },
+    },
+    review: {
+      title: 'المراجعة',
+      habitsMetricLabel: 'العادات المكتملة',
+      tasksMetricLabel: 'المهام المنجزة',
+      movedGoalsLabel: 'الأهداف اللي اتحركت',
+      noMovedGoals: 'مفيش أهداف اتحركت الأسبوع ده لسه.',
+      formTitle: 'مراجعة هذا الأسبوع',
+      editingWeekPrefix: 'تعديل مراجعة أسبوع',
+      movedLabel: 'إيه اللي اتحرك؟',
+      stalledLabel: 'إيه اللي وقف؟',
+      nextLabel: 'أول حاجة الأسبوع الجاي',
+      saveReview: 'حفظ المراجعة',
+      updateReview: 'تحديث المراجعة',
+      savedNotice: 'تم حفظ المراجعة',
+      pastReviewsTitle: 'المراجعات السابقة',
+      currentWeekBadge: 'هذا الأسبوع',
+      editReviewAria: 'تعديل المراجعة',
+      emptyTitle: 'لا توجد مراجعات محفوظة بعد',
+      emptyDescription:
+        'خصص بضع دقائق كل جمعة لتسجيل ما تحرك وما توقف وخطوتك الأولى للأسبوع القادم.',
+      emptyCta: 'اكتب مراجعة هذا الأسبوع',
     },
     lists: {
       title: 'القوائم',
@@ -504,6 +554,7 @@ export const translations: Record<Language, Dictionary> = {
       habits: 'Habits',
       money: 'Money',
       journal: 'Journal',
+      review: 'Review',
       lists: 'Lists',
       settings: 'Settings',
       more: 'More',
@@ -553,6 +604,9 @@ export const translations: Record<Language, Dictionary> = {
       journalPromptHint: 'Write one honest line about today...',
       journalSaved: 'Saved',
       saveJournal: 'Save line',
+      fridayBannerTitle: "It's Friday — time for your weekly review",
+      fridayBannerCta: 'Start review',
+      fridayBannerDismissAria: 'Dismiss for today',
     },
     year2027: {
       title: '2027 Goals',
@@ -660,6 +714,28 @@ export const translations: Record<Language, Dictionary> = {
         4: { emoji: '🙂', label: 'Good' },
         5: { emoji: '😄', label: 'Great' },
       },
+    },
+    review: {
+      title: 'Review',
+      habitsMetricLabel: 'Habits completed',
+      tasksMetricLabel: 'Tasks done',
+      movedGoalsLabel: 'Goals that moved',
+      noMovedGoals: 'No goals moved yet this week.',
+      formTitle: "This week's review",
+      editingWeekPrefix: 'Editing week of',
+      movedLabel: 'What moved forward?',
+      stalledLabel: 'What stalled?',
+      nextLabel: 'First priority next week',
+      saveReview: 'Save review',
+      updateReview: 'Update review',
+      savedNotice: 'Review saved',
+      pastReviewsTitle: 'Past reviews',
+      currentWeekBadge: 'This week',
+      editReviewAria: 'Edit review',
+      emptyTitle: 'No weekly reviews yet',
+      emptyDescription:
+        'Spend a few minutes each Friday capturing what moved, what stalled, and your first step next week.',
+      emptyCta: "Write this week's review",
     },
     lists: {
       title: 'Lists',

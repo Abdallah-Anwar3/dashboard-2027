@@ -1,7 +1,9 @@
-import type { DashboardData, Task } from './types';
+import type { DashboardData, Review, Task } from './types';
 
 export const STORAGE_KEY = 'life_dashboard_2027_v1';
 export const OWNER_UID_STORAGE_KEY = 'life_dashboard_2027_uid';
+export const REVIEW_BANNER_DISMISSED_KEY =
+  'life_dashboard_2027_review_banner_dismissed';
 
 export function hasDashboardContent(data: DashboardData): boolean {
   return (
@@ -10,6 +12,7 @@ export function hasDashboardContent(data: DashboardData): boolean {
     data.tasks.length > 0 ||
     data.transactions.length > 0 ||
     data.journal.length > 0 ||
+    data.reviews.length > 0 ||
     data.listItems.length > 0
   );
 }
@@ -35,6 +38,22 @@ export function saveOwnerUid(uid: string | null): void {
   }
 }
 
+export function loadReviewBannerDismissedDate(): string | null {
+  try {
+    return window.localStorage.getItem(REVIEW_BANNER_DISMISSED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveReviewBannerDismissedDate(dateStr: string): void {
+  try {
+    window.localStorage.setItem(REVIEW_BANNER_DISMISSED_KEY, dateStr);
+  } catch {
+    return;
+  }
+}
+
 export function createInitialData(): DashboardData {
   return {
     version: 1,
@@ -44,6 +63,7 @@ export function createInitialData(): DashboardData {
     tasks: [],
     transactions: [],
     journal: [],
+    reviews: [],
     listItems: [],
     keepStopStart: {
       keep: [],
@@ -94,6 +114,21 @@ function migrateTask(raw: unknown): Task | null {
   return migrated;
 }
 
+function sanitizeReview(raw: unknown): Review | null {
+  if (!isObject(raw)) {
+    return null;
+  }
+  if (typeof raw.weekStart !== 'string' || raw.weekStart.trim().length === 0) {
+    return null;
+  }
+  return {
+    weekStart: raw.weekStart,
+    moved: typeof raw.moved === 'string' ? raw.moved : '',
+    stalled: typeof raw.stalled === 'string' ? raw.stalled : '',
+    next: typeof raw.next === 'string' ? raw.next : '',
+  };
+}
+
 export function validateDashboardData(raw: unknown): DashboardData | null {
   if (!isObject(raw) || raw.version !== 1) {
     return null;
@@ -136,6 +171,12 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
     .map(migrateTask)
     .filter((task): task is Task => task !== null);
 
+  const reviews = Array.isArray(raw.reviews)
+    ? raw.reviews
+        .map(sanitizeReview)
+        .filter((review): review is Review => review !== null)
+    : [];
+
   return {
     version: 1,
     goals: raw.goals,
@@ -144,6 +185,7 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
     tasks,
     transactions: raw.transactions,
     journal: raw.journal,
+    reviews,
     listItems: raw.listItems,
     keepStopStart: {
       keep: kss.keep.filter((item): item is string => typeof item === 'string'),

@@ -2,24 +2,32 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Check,
   CheckSquare,
+  ClipboardCheck,
   ListChecks,
   Plus,
   Sparkles,
   Target,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { TaskForm } from '../components/TaskForm';
 import { useDashboard } from '../context/DashboardContext';
+import {
+  loadReviewBannerDismissedDate,
+  saveReviewBannerDismissedDate,
+} from '../storage';
 import type { MoodScore, ScreenId } from '../types';
 import {
   computeDayCompletionPercent,
   computeGoalPercent,
   formatLongDate,
   formatShortDate,
+  getReviewWeekRange,
   getTasksDueToday,
+  isFriday,
   isTaskDone,
   todayKey,
 } from '../utils/metrics';
@@ -46,6 +54,22 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [showAllTasks, setShowAllTasks] = useState(false);
+  const [dismissedDate, setDismissedDate] = useState<string | null>(() =>
+    loadReviewBannerDismissedDate()
+  );
+
+  const currentWeekStart = useMemo(() => getReviewWeekRange().weekStart, []);
+  const hasCurrentWeekReview = useMemo(
+    () => data.reviews.some((review) => review.weekStart === currentWeekStart),
+    [data.reviews, currentWeekStart]
+  );
+  const showFridayBanner =
+    isFriday(today) && !hasCurrentWeekReview && dismissedDate !== today;
+
+  const handleDismissBanner = () => {
+    saveReviewBannerDismissedDate(today);
+    setDismissedDate(today);
+  };
 
   const existingTodayJournal = useMemo(
     () => data.journal.find((entry) => entry.date === today),
@@ -101,6 +125,36 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
 
   return (
     <div className="space-y-6">
+      {showFridayBanner ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <ClipboardCheck className="h-4 w-4" />
+            </div>
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+              {t.today.fridayBannerTitle}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('review')}
+              className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-emerald-600"
+            >
+              {t.today.fridayBannerCta}
+            </button>
+            <button
+              type="button"
+              onClick={handleDismissBanner}
+              aria-label={t.today.fridayBannerDismissAria}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-emerald-500/15 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
