@@ -17,6 +17,11 @@ import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../firebase';
 import { translations, type Dictionary } from '../i18n';
 import {
+  getNotificationStatus,
+  requestPushToken,
+  type NotificationStatus,
+} from '../messaging';
+import {
   createInitialData,
   hasDashboardContent,
   loadDashboardData,
@@ -55,6 +60,9 @@ interface DashboardContextValue {
   authLoading: boolean;
   authError: boolean;
   syncStatus: SyncStatus;
+  notificationStatus: NotificationStatus;
+  enablingNotifications: boolean;
+  enableNotifications: () => Promise<void>;
   hasSyncConflict: boolean;
   resolvingConflict: boolean;
   resolveSyncConflict: (choice: SyncConflictChoice) => Promise<void>;
@@ -103,6 +111,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
     typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced'
   );
+  const [notificationStatus, setNotificationStatus] =
+    useState<NotificationStatus>(() => getNotificationStatus());
+  const [enablingNotifications, setEnablingNotifications] = useState(false);
   const [syncReadyUid, setSyncReadyUid] = useState<string | null>(null);
   const [pendingSyncConflict, setPendingSyncConflict] =
     useState<PendingSyncConflict | null>(null);
@@ -368,6 +379,36 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       authLoading,
       authError,
       syncStatus,
+      notificationStatus,
+      enablingNotifications,
+      enableNotifications: async () => {
+        if (!user || enablingNotifications) {
+          return;
+        }
+        setEnablingNotifications(true);
+        try {
+          const result = await requestPushToken();
+          if (result === 'unsupported') {
+            setNotificationStatus('unsupported');
+            return;
+          }
+          if (result === 'denied') {
+            setNotificationStatus('denied');
+            return;
+          }
+          const tokenRef = doc(db, 'users', user.uid, 'pushTokens', result);
+          await setDoc(tokenRef, {
+            token: result,
+            createdAt: new Date().toISOString(),
+            ua: navigator.userAgent,
+          });
+          setNotificationStatus('enabled');
+        } catch {
+          setNotificationStatus(getNotificationStatus());
+        } finally {
+          setEnablingNotifications(false);
+        }
+      },
       hasSyncConflict: pendingSyncConflict !== null,
       resolvingConflict,
       resolveSyncConflict: async (choice) => {
@@ -645,6 +686,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     authLoading,
     authError,
     syncStatus,
+    notificationStatus,
+    enablingNotifications,
     pendingSyncConflict,
     resolvingConflict,
   ]);

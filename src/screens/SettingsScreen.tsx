@@ -1,6 +1,7 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertCircle,
+  Bell,
   Cloud,
   CloudOff,
   Download,
@@ -14,6 +15,7 @@ import {
 import { Card } from '../components/Card';
 import { Modal } from '../components/Modal';
 import { useDashboard } from '../context/DashboardContext';
+import { isIosNotStandalone } from '../messaging';
 import { todayKey } from '../utils/metrics';
 
 type SettingsStatusKey = 'importSuccess' | 'importError' | 'clearSuccess';
@@ -24,6 +26,9 @@ export function SettingsScreen() {
     t,
     user,
     syncStatus,
+    notificationStatus,
+    enablingNotifications,
+    enableNotifications,
     signOutUser,
     updateSettings,
     importData,
@@ -32,6 +37,7 @@ export function SettingsScreen() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [statusKey, setStatusKey] = useState<SettingsStatusKey | null>(null);
   const [clearModalOpen, setClearModalOpen] = useState(false);
+  const iosNotStandalone = useMemo(() => isIosNotStandalone(), []);
 
   const handleExport = () => {
     const json = JSON.stringify(data, null, 2);
@@ -223,7 +229,7 @@ export function SettingsScreen() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 py-5">
           <div>
             <label
               htmlFor="reminder-time"
@@ -242,6 +248,54 @@ export function SettingsScreen() {
             onChange={(e) => updateSettings({ reminderTime: e.target.value })}
             className="tabular-nums rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-[#253244] dark:bg-[#171f2b] dark:text-slate-100"
           />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 pt-5">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                {t.settings.notificationsLabel}
+              </p>
+              {notificationStatus !== 'default' ? (
+                <span
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                    notificationStatus === 'enabled'
+                      ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                      : notificationStatus === 'denied'
+                        ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                        : 'bg-slate-200/80 text-slate-600 dark:bg-[#1e2836] dark:text-slate-300'
+                  }`}
+                >
+                  {t.settings.notificationsStatus[notificationStatus]}
+                </span>
+              ) : null}
+            </div>
+            {iosNotStandalone ? (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                {t.settings.notificationsIosHint}
+              </p>
+            ) : null}
+            {notificationStatus === 'denied' ? (
+              <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                {t.settings.notificationsDeniedHint}
+              </p>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            disabled={
+              enablingNotifications ||
+              iosNotStandalone ||
+              notificationStatus === 'unsupported' ||
+              notificationStatus === 'denied'
+            }
+            onClick={() => void enableNotifications()}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Bell className="h-4 w-4" />
+            <span>{t.settings.enableNotificationsButton}</span>
+          </button>
         </div>
       </Card>
 

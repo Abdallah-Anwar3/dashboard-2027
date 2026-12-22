@@ -233,6 +233,15 @@ export interface Dictionary {
     light: string;
     reminderLabel: string;
     reminderHint: string;
+    notificationsLabel: string;
+    enableNotificationsButton: string;
+    notificationsStatus: {
+      enabled: string;
+      denied: string;
+      unsupported: string;
+    };
+    notificationsDeniedHint: string;
+    notificationsIosHint: string;
     dataTitle: string;
     exportButton: string;
     exportHint: string;
@@ -528,6 +537,17 @@ export const translations: Record<Language, Dictionary> = {
       light: 'فاتح',
       reminderLabel: 'وقت التذكير اليومي',
       reminderHint: 'الوقت المفضل لمراجعة لوحتك اليومية',
+      notificationsLabel: 'الإشعارات',
+      enableNotificationsButton: 'فعّل الإشعارات',
+      notificationsStatus: {
+        enabled: 'مفعّل',
+        denied: 'مرفوض',
+        unsupported: 'مش مدعوم في المتصفح ده',
+      },
+      notificationsDeniedHint:
+        'لتفعيل الإشعارات مرة أخرى، أعد السماح لها من إعدادات الموقع في المتصفح.',
+      notificationsIosHint:
+        'على الآيفون لازم تضيف التطبيق للشاشة الرئيسية الأول',
       dataTitle: 'البيانات والنسخ الاحتياطي',
       exportButton: 'تصدير JSON',
       exportHint: 'احفظ نسخة احتياطية كاملة من بياناتك على جهازك',
@@ -821,6 +841,17 @@ export const translations: Record<Language, Dictionary> = {
       light: 'Light',
       reminderLabel: 'Daily reminder time',
       reminderHint: 'Preferred time for your daily check-in',
+      notificationsLabel: 'Notifications',
+      enableNotificationsButton: 'Enable notifications',
+      notificationsStatus: {
+        enabled: 'Enabled',
+        denied: 'Denied',
+        unsupported: 'Not supported in this browser',
+      },
+      notificationsDeniedHint:
+        'To enable notifications again, allow them from your browser site settings.',
+      notificationsIosHint:
+        'On iPhone, you need to add this app to your Home Screen first.',
       dataTitle: 'Data & backup',
       exportButton: 'Export JSON',
       exportHint: 'Download a full backup of your dashboard data',
