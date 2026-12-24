@@ -1,4 +1,12 @@
-import type { DashboardData, Review, StudyPlanBlock, Task } from './types';
+import dayjs from 'dayjs';
+import type {
+  BudgetCategory,
+  DashboardData,
+  Review,
+  StudyPlanBlock,
+  Task,
+  Transaction,
+} from './types';
 
 export const STORAGE_KEY = 'life_dashboard_2027_v1';
 export const OWNER_UID_STORAGE_KEY = 'life_dashboard_2027_uid';
@@ -43,16 +51,70 @@ export const DEFAULT_STUDY_PLAN: StudyPlanBlock[] = [
   },
 ];
 
+export const DEFAULT_BUDGET_CATEGORIES: BudgetCategory[] = [
+  { id: 'budget-fixed', label: 'ثابت', amount: 700 },
+  { id: 'budget-daily', label: 'مصاريف يومية', amount: 3000 },
+  { id: 'budget-savings', label: 'توفير', amount: 1500 },
+  { id: 'budget-emergency', label: 'طوارئ', amount: 800 },
+];
+
+const DEFAULT_RECURRING_IDS = new Set([
+  'rec-salary',
+  'rec-omega3',
+  'rec-internet',
+]);
+
 export function createDefaultStudyPlan(): StudyPlanBlock[] {
   return DEFAULT_STUDY_PLAN.map((block) => ({ ...block }));
 }
 
+export function createDefaultBudgetCategories(): BudgetCategory[] {
+  return DEFAULT_BUDGET_CATEGORIES.map((category) => ({ ...category }));
+}
+
+export function createDefaultRecurringTransactions(
+  dateStr = dayjs().format('YYYY-MM-DD')
+): Transaction[] {
+  return [
+    {
+      id: 'rec-salary',
+      date: dateStr,
+      amount: 6000,
+      type: 'income',
+      category: 'راتب',
+      note: 'دخل',
+      recurringMonthly: true,
+    },
+    {
+      id: 'rec-omega3',
+      date: dateStr,
+      amount: 300,
+      type: 'expense',
+      category: 'صحة',
+      note: 'أوميجا ٣',
+      recurringMonthly: true,
+    },
+    {
+      id: 'rec-internet',
+      date: dateStr,
+      amount: 400,
+      type: 'expense',
+      category: 'فواتير',
+      note: 'الإنترنت',
+      recurringMonthly: true,
+    },
+  ];
+}
+
 export function hasDashboardContent(data: DashboardData): boolean {
+  const hasUserTransactions = data.transactions.some(
+    (tx) => !DEFAULT_RECURRING_IDS.has(tx.id)
+  );
   return (
     data.goals.length > 0 ||
     data.habits.length > 0 ||
     data.tasks.length > 0 ||
-    data.transactions.length > 0 ||
+    hasUserTransactions ||
     data.journal.length > 0 ||
     data.reviews.length > 0 ||
     data.listItems.length > 0
@@ -104,7 +166,7 @@ export function createInitialData(): DashboardData {
     habitLogs: [],
     tasks: [],
     studyPlan: createDefaultStudyPlan(),
-    transactions: [],
+    transactions: createDefaultRecurringTransactions(),
     journal: [],
     reviews: [],
     listItems: [],
@@ -117,6 +179,7 @@ export function createInitialData(): DashboardData {
       lang: 'ar',
       theme: 'dark',
       reminderTime: '09:00',
+      budgetCategories: createDefaultBudgetCategories(),
     },
   };
 }
@@ -167,6 +230,83 @@ function migrateTask(raw: unknown): Task | null {
   }
 
   return migrated;
+}
+
+function migrateTransaction(raw: unknown): Transaction | null {
+  if (!isObject(raw)) {
+    return null;
+  }
+  if (
+    typeof raw.id !== 'string' ||
+    raw.id.trim().length === 0 ||
+    typeof raw.date !== 'string' ||
+    raw.date.trim().length === 0 ||
+    typeof raw.amount !== 'number' ||
+    !Number.isFinite(raw.amount) ||
+    raw.amount < 0 ||
+    (raw.type !== 'income' && raw.type !== 'expense') ||
+    typeof raw.category !== 'string'
+  ) {
+    return null;
+  }
+
+  const migrated: Transaction = {
+    id: raw.id,
+    date: raw.date,
+    amount: raw.amount,
+    type: raw.type,
+    category: raw.category,
+  };
+
+  if (typeof raw.note === 'string' && raw.note.length > 0) {
+    migrated.note = raw.note;
+  }
+
+  if (raw.recurringMonthly === true) {
+    migrated.recurringMonthly = true;
+  }
+
+  if (
+    typeof raw.recurringSourceId === 'string' &&
+    raw.recurringSourceId.length > 0
+  ) {
+    migrated.recurringSourceId = raw.recurringSourceId;
+  }
+
+  if (typeof raw.recurringMonth === 'string' && raw.recurringMonth.length > 0) {
+    migrated.recurringMonth = raw.recurringMonth;
+  }
+
+  if (
+    typeof raw.lastGeneratedMonth === 'string' &&
+    raw.lastGeneratedMonth.length > 0
+  ) {
+    migrated.lastGeneratedMonth = raw.lastGeneratedMonth;
+  }
+
+  return migrated;
+}
+
+function sanitizeBudgetCategory(raw: unknown): BudgetCategory | null {
+  if (!isObject(raw)) {
+    return null;
+  }
+  if (
+    typeof raw.id !== 'string' ||
+    raw.id.trim().length === 0 ||
+    typeof raw.label !== 'string' ||
+    raw.label.trim().length === 0 ||
+    typeof raw.amount !== 'number' ||
+    !Number.isFinite(raw.amount) ||
+    raw.amount <= 0
+  ) {
+    return null;
+  }
+  return {
+    id: raw.id,
+    label: raw.label,
+    amount: raw.amount,
+  };
 }
 
 function sanitizeStudyPlanBlock(raw: unknown): StudyPlanBlock | null {
@@ -254,10 +394,19 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
     s.monthlyBudget > 0
       ? s.monthlyBudget
       : undefined;
+  const budgetCategories = Array.isArray(s.budgetCategories)
+    ? s.budgetCategories
+        .map(sanitizeBudgetCategory)
+        .filter((cat): cat is BudgetCategory => cat !== null)
+    : [];
 
   const tasks = raw.tasks
     .map(migrateTask)
     .filter((task): task is Task => task !== null);
+
+  const transactions = raw.transactions
+    .map(migrateTransaction)
+    .filter((tx): tx is Transaction => tx !== null);
 
   const studyPlan = Array.isArray(raw.studyPlan)
     ? raw.studyPlan
@@ -278,7 +427,7 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
     habitLogs: raw.habitLogs,
     tasks,
     studyPlan,
-    transactions: raw.transactions,
+    transactions,
     journal: raw.journal,
     reviews,
     listItems: raw.listItems,
@@ -292,6 +441,7 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
       theme,
       reminderTime,
       ...(monthlyBudget !== undefined ? { monthlyBudget } : {}),
+      budgetCategories,
     },
   };
 }

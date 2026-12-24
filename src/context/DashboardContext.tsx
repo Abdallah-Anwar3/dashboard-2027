@@ -22,6 +22,8 @@ import {
   type NotificationStatus,
 } from '../messaging';
 import {
+  createDefaultBudgetCategories,
+  createDefaultRecurringTransactions,
   createDefaultStudyPlan,
   createInitialData,
   hasDashboardContent,
@@ -32,6 +34,7 @@ import {
   validateDashboardData,
 } from '../storage';
 import type {
+  BudgetCategory,
   DashboardData,
   Goal,
   Habit,
@@ -44,7 +47,12 @@ import type {
   Task,
   Transaction,
 } from '../types';
-import { createId, isTaskDone, todayKey } from '../utils/metrics';
+import {
+  createId,
+  generateMonthlyRecurringTransactions,
+  isTaskDone,
+  todayKey,
+} from '../utils/metrics';
 
 export type SyncStatus = 'synced' | 'saving' | 'offline' | 'error';
 export type SyncConflictChoice = 'cloud' | 'local';
@@ -87,7 +95,13 @@ interface DashboardContextValue {
   deleteStudyBlock: (id: string) => void;
   seedDefaultStudyPlan: () => void;
   addTransaction: (tx: Omit<Transaction, 'id'>) => void;
+  updateTransaction: (tx: Transaction) => void;
   deleteTransaction: (id: string) => void;
+  seedDefaultRecurringTransactions: () => void;
+  addBudgetCategory: (category: Omit<BudgetCategory, 'id'>) => void;
+  updateBudgetCategory: (category: BudgetCategory) => void;
+  deleteBudgetCategory: (id: string) => void;
+  seedDefaultBudgetCategories: () => void;
   upsertJournalEntry: (entry: JournalEntry) => void;
   deleteJournalEntry: (date: string) => void;
   upsertReview: (review: Review) => void;
@@ -113,7 +127,14 @@ function getUserDocRef(uid: string) {
 }
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<DashboardData>(() => loadDashboardData());
+  const [data, setData] = useState<DashboardData>(() => {
+    const loaded = loadDashboardData();
+    const res = generateMonthlyRecurringTransactions(
+      loaded.transactions,
+      todayKey()
+    );
+    return res.changed ? { ...loaded, transactions: res.transactions } : loaded;
+  });
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState(false);
@@ -132,6 +153,25 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const hydratedUidRef = useRef<string | null>(null);
   const lastSyncedJsonRef = useRef<string>('');
   const debounceTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (pendingSyncConflict !== null) {
+      return;
+    }
+    const res = generateMonthlyRecurringTransactions(
+      data.transactions,
+      todayKey()
+    );
+    if (res.changed) {
+      setData((prev) => {
+        const next = generateMonthlyRecurringTransactions(
+          prev.transactions,
+          todayKey()
+        );
+        return next.changed ? { ...prev, transactions: next.transactions } : prev;
+      });
+    }
+  }, [data.transactions, pendingSyncConflict]);
 
   useEffect(() => {
     latestDataRef.current = data;
@@ -629,10 +669,67 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ...prev,
           transactions: [{ ...tx, id: createId() }, ...prev.transactions],
         })),
+      updateTransaction: (tx) =>
+        setData((prev) => ({
+          ...prev,
+          transactions: prev.transactions.map((item) =>
+            item.id === tx.id ? tx : item
+          ),
+        })),
       deleteTransaction: (id) =>
         setData((prev) => ({
           ...prev,
           transactions: prev.transactions.filter((tx) => tx.id !== id),
+        })),
+      seedDefaultRecurringTransactions: () =>
+        setData((prev) => {
+          const existingIds = new Set(prev.transactions.map((tx) => tx.id));
+          const toAdd = createDefaultRecurringTransactions(todayKey()).filter(
+            (tx) => !existingIds.has(tx.id)
+          );
+          return {
+            ...prev,
+            transactions: [...toAdd, ...prev.transactions],
+          };
+        }),
+      addBudgetCategory: (category) =>
+        setData((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            budgetCategories: [
+              ...(prev.settings.budgetCategories ?? []),
+              { ...category, id: createId() },
+            ],
+          },
+        })),
+      updateBudgetCategory: (category) =>
+        setData((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            budgetCategories: (prev.settings.budgetCategories ?? []).map(
+              (item) => (item.id === category.id ? category : item)
+            ),
+          },
+        })),
+      deleteBudgetCategory: (id) =>
+        setData((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            budgetCategories: (prev.settings.budgetCategories ?? []).filter(
+              (item) => item.id !== id
+            ),
+          },
+        })),
+      seedDefaultBudgetCategories: () =>
+        setData((prev) => ({
+          ...prev,
+          settings: {
+            ...prev.settings,
+            budgetCategories: createDefaultBudgetCategories(),
+          },
         })),
       upsertJournalEntry: (entry) =>
         setData((prev) => {
@@ -750,7 +847,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         setData((prev) => ({
           ...createInitialData(),
           studyPlan: [],
-          settings: prev.settings,
+          transactions: [],
+          settings: {
+            ...prev.settings,
+            budgetCategories: [],
+          },
         }));
       },
     };

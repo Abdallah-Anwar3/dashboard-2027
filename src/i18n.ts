@@ -206,6 +206,22 @@ export interface Dictionary {
     editBudget: string;
     budgetInputHint: string;
     budgetExceededPrefix: string;
+    budgetCategoriesTitle: string;
+    addBudgetCategory: string;
+    editBudgetCategory: string;
+    editBudgetCategoryAria: string;
+    deleteBudgetCategoryAria: string;
+    loadDefaultBudgetCategories: string;
+    budgetCategoryLabel: string;
+    budgetCategoryHint: string;
+    budgetCategoryAmountLabel: string;
+    budgetCategoriesEmptyTitle: string;
+    budgetCategoriesEmptyDescription: string;
+    recurringMonthlyLabel: string;
+    recurringBadge: string;
+    loadDefaultRecurring: string;
+    editTransaction: string;
+    editTransactionAria: string;
     topCategoriesTitle: string;
     monthlyChartTitle: string;
     monthlyChartEmpty: string;
@@ -567,6 +583,23 @@ export const translations: Record<Language, Dictionary> = {
       editBudget: 'تعديل الحد',
       budgetInputHint: 'مثال: 10000 (اتركه فارغاً للإلغاء)',
       budgetExceededPrefix: 'تجاوزت الحد بـ',
+      budgetCategoriesTitle: 'فئات الميزانية',
+      addBudgetCategory: 'إضافة فئة',
+      editBudgetCategory: 'تعديل الفئة',
+      editBudgetCategoryAria: 'تعديل فئة الميزانية',
+      deleteBudgetCategoryAria: 'حذف فئة الميزانية',
+      loadDefaultBudgetCategories: 'تحميل الفئات الافتراضية',
+      budgetCategoryLabel: 'اسم الفئة',
+      budgetCategoryHint: 'مثال: ثابت، مصاريف يومية، توفير',
+      budgetCategoryAmountLabel: 'المبلغ المخصص',
+      budgetCategoriesEmptyTitle: 'لا توجد فئات ميزانية بعد',
+      budgetCategoriesEmptyDescription:
+        'قسّم ميزانيتك الشهرية لفئات واضحة لمتابعة الصرف في كل بند.',
+      recurringMonthlyLabel: 'تتكرر كل شهر',
+      recurringBadge: 'شهري',
+      loadDefaultRecurring: 'تحميل المتكررات الافتراضية',
+      editTransaction: 'تعديل المعاملة',
+      editTransactionAria: 'تعديل المعاملة',
       topCategoriesTitle: 'أكثر الفئات صرفاً',
       monthlyChartTitle: 'الدخل مقابل المصروف شهرياً',
       monthlyChartEmpty: 'أضف معاملات مالية ليظهر الرسم البياني الشهري.',
@@ -967,6 +1000,23 @@ export const translations: Record<Language, Dictionary> = {
       editBudget: 'Edit limit',
       budgetInputHint: 'e.g. 10000 (leave empty to clear)',
       budgetExceededPrefix: 'Over limit by',
+      budgetCategoriesTitle: 'Budget categories',
+      addBudgetCategory: 'Add category',
+      editBudgetCategory: 'Edit category',
+      editBudgetCategoryAria: 'Edit budget category',
+      deleteBudgetCategoryAria: 'Delete budget category',
+      loadDefaultBudgetCategories: 'Load default categories',
+      budgetCategoryLabel: 'Category name',
+      budgetCategoryHint: 'e.g. Fixed, Daily expenses, Savings',
+      budgetCategoryAmountLabel: 'Allocated amount',
+      budgetCategoriesEmptyTitle: 'No budget categories yet',
+      budgetCategoriesEmptyDescription:
+        'Split your monthly budget into clear categories to track spending.',
+      recurringMonthlyLabel: 'Repeats monthly',
+      recurringBadge: 'Monthly',
+      loadDefaultRecurring: 'Load default recurring',
+      editTransaction: 'Edit transaction',
+      editTransactionAria: 'Edit transaction',
       topCategoriesTitle: 'Top spending categories',
       monthlyChartTitle: 'Monthly income vs expense',
       monthlyChartEmpty: 'Add transactions to see your monthly overview chart.',

@@ -4,21 +4,34 @@ import type { Transaction, TransactionType } from '../types';
 import { todayKey } from '../utils/metrics';
 
 interface TransactionFormProps {
+  initial?: Transaction;
   onSubmit: (tx: Omit<Transaction, 'id'>) => void;
+  onCancel?: () => void;
 }
 
-export function TransactionForm({ onSubmit }: TransactionFormProps) {
+export function TransactionForm({
+  initial,
+  onSubmit,
+  onCancel,
+}: TransactionFormProps) {
   const { t } = useDashboard();
-  const [date, setDate] = useState(todayKey());
-  const [amount, setAmount] = useState('');
-  const [type, setType] = useState<TransactionType>('expense');
-  const [category, setCategory] = useState('');
-  const [note, setNote] = useState('');
+  const [date, setDate] = useState(initial?.date ?? todayKey());
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
+  const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense');
+  const [category, setCategory] = useState(initial?.category ?? '');
+  const [note, setNote] = useState(initial?.note ?? '');
+  const [recurringMonthly, setRecurringMonthly] = useState(
+    Boolean(initial?.recurringMonthly)
+  );
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const numericAmount = Number(amount);
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0 || !category.trim()) {
+    if (
+      !Number.isFinite(numericAmount) ||
+      numericAmount <= 0 ||
+      !category.trim()
+    ) {
       return;
     }
     onSubmit({
@@ -27,10 +40,23 @@ export function TransactionForm({ onSubmit }: TransactionFormProps) {
       type,
       category: category.trim(),
       note: note.trim() || undefined,
+      ...(recurringMonthly ? { recurringMonthly: true } : {}),
+      ...(initial?.recurringSourceId
+        ? { recurringSourceId: initial.recurringSourceId }
+        : {}),
+      ...(initial?.recurringMonth
+        ? { recurringMonth: initial.recurringMonth }
+        : {}),
+      ...(recurringMonthly && initial?.lastGeneratedMonth
+        ? { lastGeneratedMonth: initial.lastGeneratedMonth }
+        : {}),
     });
-    setAmount('');
-    setCategory('');
-    setNote('');
+    if (!initial) {
+      setAmount('');
+      setCategory('');
+      setNote('');
+      setRecurringMonthly(false);
+    }
   };
 
   const inputClass =
@@ -55,7 +81,11 @@ export function TransactionForm({ onSubmit }: TransactionFormProps) {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+          initial ? '' : 'lg:grid-cols-4'
+        }`}
+      >
         <div>
           <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
             {t.money.dateLabel}
@@ -112,13 +142,34 @@ export function TransactionForm({ onSubmit }: TransactionFormProps) {
         </div>
       </div>
 
-      <div className="flex justify-end">
-        <button
-          type="submit"
-          className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-600"
-        >
-          {t.money.addTransaction}
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+          <input
+            type="checkbox"
+            checked={recurringMonthly}
+            onChange={(e) => setRecurringMonthly(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 accent-emerald-500 dark:border-[#253244]"
+          />
+          <span>{t.money.recurringMonthlyLabel}</span>
+        </label>
+
+        <div className="flex items-center gap-3">
+          {onCancel ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-300 dark:hover:bg-[#1a2330]"
+            >
+              {t.common.cancel}
+            </button>
+          ) : null}
+          <button
+            type="submit"
+            className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-600"
+          >
+            {initial ? t.common.save : t.money.addTransaction}
+          </button>
+        </div>
       </div>
     </form>
   );

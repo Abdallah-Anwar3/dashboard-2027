@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/ar';
 import 'dayjs/locale/en';
 import type {
+  BudgetCategory,
   DashboardData,
   Goal,
   Habit,
@@ -952,6 +953,105 @@ export function formatReviewMarkdown(
     `## ${labels.next}`,
     review.next.trim() || labels.emptyDash,
   ].join('\n');
+}
+
+export interface BudgetCategorySpendingItem {
+  category: BudgetCategory;
+  spent: number;
+  percent: number;
+  exceeded: boolean;
+}
+
+export function computeBudgetCategorySpending(
+  categories: BudgetCategory[] | undefined,
+  transactions: Transaction[],
+  referenceMonth: string
+): BudgetCategorySpendingItem[] {
+  if (!categories || categories.length === 0) {
+    return [];
+  }
+
+  const spentByLabel = new Map<string, number>();
+  for (const tx of transactions) {
+    if (tx.type !== 'expense' || tx.date.slice(0, 7) !== referenceMonth) {
+      continue;
+    }
+    const key = tx.category.trim().toLowerCase();
+    if (!key) {
+      continue;
+    }
+    spentByLabel.set(key, (spentByLabel.get(key) ?? 0) + tx.amount);
+  }
+
+  return categories.map((category) => {
+    const spent = spentByLabel.get(category.label.trim().toLowerCase()) ?? 0;
+    const percent =
+      category.amount > 0 ? Math.round((spent / category.amount) * 100) : 0;
+    return {
+      category,
+      spent,
+      percent,
+      exceeded: spent > category.amount,
+    };
+  });
+}
+
+export function generateMonthlyRecurringTransactions(
+  transactions: Transaction[],
+  todayStr: string
+): { transactions: Transaction[]; changed: boolean } {
+  const currentMonth = todayStr.slice(0, 7);
+  let changed = false;
+  const generated: Transaction[] = [];
+
+  const updated = transactions.map((tx) => {
+    if (!tx.recurringMonthly) {
+      return tx;
+    }
+    // Already belongs to the current (or a future) month — no copy needed yet.
+    if (tx.date.slice(0, 7) >= currentMonth) {
+      return tx;
+    }
+    // Already generated for this month (even if user later deleted that month's instance).
+    if (tx.lastGeneratedMonth && tx.lastGeneratedMonth >= currentMonth) {
+      return tx;
+    }
+
+    const alreadyExists = transactions.some(
+      (other) =>
+        other.recurringSourceId === tx.id &&
+        (other.recurringMonth === currentMonth ||
+          other.date.slice(0, 7) === currentMonth)
+    );
+
+    changed = true;
+    if (!alreadyExists) {
+      generated.push({
+        id: createId(),
+        date: todayStr,
+        amount: tx.amount,
+        type: tx.type,
+        category: tx.category,
+        ...(tx.note ? { note: tx.note } : {}),
+        recurringSourceId: tx.id,
+        recurringMonth: currentMonth,
+      });
+    }
+
+    return {
+      ...tx,
+      lastGeneratedMonth: currentMonth,
+    };
+  });
+
+  if (!changed) {
+    return { transactions, changed: false };
+  }
+
+  return {
+    transactions: [...generated, ...updated],
+    changed: true,
+  };
 }
 
 export function formatAmount(amount: number, lang: Language): string {

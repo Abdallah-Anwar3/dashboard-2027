@@ -68,6 +68,16 @@ export interface Transaction {
   type: TransactionType;
   category: string;
   note?: string;
+  recurringMonthly?: boolean;
+  recurringSourceId?: string;
+  recurringMonth?: string;
+  lastGeneratedMonth?: string;
+}
+
+export interface BudgetCategory {
+  id: string;
+  label: string;
+  amount: number;
 }
 
 export interface JournalEntry {
@@ -109,6 +119,7 @@ export interface Settings {
   theme: Theme;
   reminderTime: string;
   monthlyBudget?: number;
+  budgetCategories?: BudgetCategory[];
 }
 
 export interface DashboardData {

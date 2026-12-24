@@ -2,13 +2,26 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import dayjs from 'dayjs';
 import 'dayjs/locale/ar';
 import 'dayjs/locale/en';
-import { ChevronLeft, ChevronRight, Trash2, Wallet } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  Pencil,
+  Plus,
+  Repeat,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
+import { BudgetCategoryForm } from '../components/BudgetCategoryForm';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
+import { Modal } from '../components/Modal';
 import { MonthlyBarChart } from '../components/MonthlyBarChart';
 import { TransactionForm } from '../components/TransactionForm';
 import { useDashboard } from '../context/DashboardContext';
+import type { BudgetCategory, Transaction } from '../types';
 import {
+  computeBudgetCategorySpending,
   computeCategoryBreakdown,
   computeMonthFinancials,
   computeMonthlySeries,
@@ -17,8 +30,19 @@ import {
 } from '../utils/metrics';
 
 export function MoneyScreen() {
-  const { data, t, addTransaction, deleteTransaction, updateSettings } =
-    useDashboard();
+  const {
+    data,
+    t,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    seedDefaultRecurringTransactions,
+    addBudgetCategory,
+    updateBudgetCategory,
+    deleteBudgetCategory,
+    seedDefaultBudgetCategories,
+    updateSettings,
+  } = useDashboard();
   const formSectionRef = useRef<HTMLDivElement>(null);
   const lang = data.settings.lang;
   const isRtl = lang === 'ar';
@@ -28,6 +52,12 @@ export function MoneyScreen() {
   const [budgetInput, setBudgetInput] = useState(
     data.settings.monthlyBudget ? String(data.settings.monthlyBudget) : ''
   );
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<BudgetCategory | null>(
+    null
+  );
+  const [editingTransaction, setEditingTransaction] =
+    useState<Transaction | null>(null);
 
   const selectedMonthDate = useMemo(
     () => dayjs().startOf('month').add(monthOffset, 'month'),
@@ -40,6 +70,16 @@ export function MoneyScreen() {
   const monthStats = useMemo(
     () => computeMonthFinancials(data.transactions, selectedMonthKey),
     [data.transactions, selectedMonthKey]
+  );
+
+  const budgetCategorySpending = useMemo(
+    () =>
+      computeBudgetCategorySpending(
+        data.settings.budgetCategories,
+        data.transactions,
+        selectedMonthKey
+      ),
+    [data.settings.budgetCategories, data.transactions, selectedMonthKey]
   );
 
   const categoryBreakdown = useMemo(
@@ -68,6 +108,16 @@ export function MoneyScreen() {
 
   const scrollToForm = () => {
     formSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const openCreateCategoryModal = () => {
+    setEditingCategory(null);
+    setCategoryModalOpen(true);
+  };
+
+  const openEditCategoryModal = (category: BudgetCategory) => {
+    setEditingCategory(category);
+    setCategoryModalOpen(true);
   };
 
   const handleSaveBudget = (event: FormEvent) => {
@@ -156,6 +206,100 @@ export function MoneyScreen() {
           </p>
         </Card>
       </div>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Layers className="h-4 w-4 text-emerald-500" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.money.budgetCategoriesTitle}
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {budgetCategorySpending.length === 0 ? (
+              <button
+                type="button"
+                onClick={seedDefaultBudgetCategories}
+                className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-200 dark:hover:bg-[#1a2330]"
+              >
+                {t.money.loadDefaultBudgetCategories}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={openCreateCategoryModal}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/50 hover:text-emerald-600 dark:border-[#253244] dark:text-slate-200 dark:hover:text-emerald-400"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{t.money.addBudgetCategory}</span>
+            </button>
+          </div>
+        </div>
+
+        {budgetCategorySpending.length === 0 ? (
+          <EmptyState
+            icon={<Layers className="h-5 w-5" />}
+            title={t.money.budgetCategoriesEmptyTitle}
+            description={t.money.budgetCategoriesEmptyDescription}
+            actionLabel={t.money.addBudgetCategory}
+            onAction={openCreateCategoryModal}
+          />
+        ) : (
+          <ul className="space-y-3">
+            {budgetCategorySpending.map(({ category, spent, percent, exceeded }) => (
+              <li
+                key={category.id}
+                className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1e2836] dark:bg-[#171f2b]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {category.label}
+                    </p>
+                    <p
+                      className={`tabular-nums mt-0.5 text-xs ${
+                        exceeded
+                          ? 'font-medium text-rose-500 dark:text-rose-400'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {formatAmount(spent, lang)} /{' '}
+                      {formatAmount(category.amount, lang)} ({percent}
+                      {t.common.percentSymbol})
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditCategoryModal(category)}
+                      aria-label={t.money.editBudgetCategoryAria}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteBudgetCategory(category.id)}
+                      aria-label={t.money.deleteBudgetCategoryAria}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#1f2a38]">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ${
+                      exceeded ? 'bg-rose-500' : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${Math.min(100, percent)}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -290,9 +434,20 @@ export function MoneyScreen() {
       </div>
 
       <Card className="space-y-4">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          {t.money.transactionsTitle}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            {t.money.transactionsTitle}
+          </h2>
+          {sortedTransactions.length === 0 ? (
+            <button
+              type="button"
+              onClick={seedDefaultRecurringTransactions}
+              className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-200 dark:hover:bg-[#1a2330]"
+            >
+              {t.money.loadDefaultRecurring}
+            </button>
+          ) : null}
+        </div>
 
         {sortedTransactions.length === 0 ? (
           <EmptyState
@@ -304,7 +459,7 @@ export function MoneyScreen() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] border-collapse text-sm">
+            <table className="w-full min-w-[600px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs text-slate-500 dark:border-[#1e2836] dark:text-slate-400">
                   <th className="py-3 text-start font-medium">
@@ -328,57 +483,138 @@ export function MoneyScreen() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-[#1e2836]">
-                {sortedTransactions.map((tx) => (
-                  <tr key={tx.id}>
-                    <td className="tabular-nums py-3.5 text-slate-600 dark:text-slate-300">
-                      {formatShortDate(tx.date, lang)}
-                    </td>
-                    <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
-                      {tx.category}
-                    </td>
-                    <td className="py-3.5 text-slate-500 dark:text-slate-400">
-                      {tx.note ?? t.common.noNotes}
-                    </td>
-                    <td className="py-3.5">
-                      <span
-                        className={`inline-block rounded-lg px-2.5 py-0.5 text-xs font-medium ${
+                {sortedTransactions.map((tx) => {
+                  const isRecurring = Boolean(
+                    tx.recurringMonthly || tx.recurringSourceId
+                  );
+                  return (
+                    <tr key={tx.id}>
+                      <td className="tabular-nums py-3.5 text-slate-600 dark:text-slate-300">
+                        {formatShortDate(tx.date, lang)}
+                      </td>
+                      <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{tx.category}</span>
+                          {isRecurring ? (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                              <Repeat className="h-3 w-3" />
+                              <span>{t.money.recurringBadge}</span>
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="py-3.5 text-slate-500 dark:text-slate-400">
+                        {tx.note ?? t.common.noNotes}
+                      </td>
+                      <td className="py-3.5">
+                        <span
+                          className={`inline-block rounded-lg px-2.5 py-0.5 text-xs font-medium ${
+                            tx.type === 'income'
+                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-slate-200/80 text-slate-700 dark:bg-[#1e2836] dark:text-slate-300'
+                          }`}
+                        >
+                          {tx.type === 'income'
+                            ? t.money.income
+                            : t.money.expense}
+                        </span>
+                      </td>
+                      <td
+                        className={`tabular-nums py-3.5 text-end font-semibold ${
                           tx.type === 'income'
-                            ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                            : 'bg-slate-200/80 text-slate-700 dark:bg-[#1e2836] dark:text-slate-300'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-500 dark:text-rose-400'
                         }`}
                       >
-                        {tx.type === 'income'
-                          ? t.money.income
-                          : t.money.expense}
-                      </span>
-                    </td>
-                    <td
-                      className={`tabular-nums py-3.5 text-end font-semibold ${
-                        tx.type === 'income'
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-500 dark:text-rose-400'
-                      }`}
-                    >
-                      {tx.type === 'income' ? '+' : '-'}
-                      {formatAmount(tx.amount, lang)}
-                    </td>
-                    <td className="py-3.5 text-center">
-                      <button
-                        type="button"
-                        onClick={() => deleteTransaction(tx.id)}
-                        aria-label={t.money.deleteTransactionAria}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-rose-500 dark:hover:bg-[#1a2330]"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        {tx.type === 'income' ? '+' : '-'}
+                        {formatAmount(tx.amount, lang)}
+                      </td>
+                      <td className="py-3.5 text-center">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditingTransaction(tx)}
+                            aria-label={t.money.editTransactionAria}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-[#1a2330] dark:hover:text-slate-100"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteTransaction(tx.id)}
+                            aria-label={t.money.deleteTransactionAria}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-rose-500 dark:hover:bg-[#1a2330]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </Card>
+
+      <Modal
+        open={categoryModalOpen}
+        title={
+          editingCategory
+            ? t.money.editBudgetCategory
+            : t.money.addBudgetCategory
+        }
+        onClose={() => {
+          setCategoryModalOpen(false);
+          setEditingCategory(null);
+        }}
+      >
+        <BudgetCategoryForm
+          key={editingCategory?.id ?? 'new-budget-category'}
+          initial={editingCategory ?? undefined}
+          onSubmit={(categoryData) => {
+            if (editingCategory) {
+              updateBudgetCategory({ ...categoryData, id: editingCategory.id });
+            } else {
+              addBudgetCategory(categoryData);
+            }
+            setCategoryModalOpen(false);
+            setEditingCategory(null);
+          }}
+          onCancel={() => {
+            setCategoryModalOpen(false);
+            setEditingCategory(null);
+          }}
+          onDelete={
+            editingCategory
+              ? () => {
+                  deleteBudgetCategory(editingCategory.id);
+                  setCategoryModalOpen(false);
+                  setEditingCategory(null);
+                }
+              : undefined
+          }
+        />
+      </Modal>
+
+      <Modal
+        open={editingTransaction !== null}
+        title={t.money.editTransaction}
+        onClose={() => setEditingTransaction(null)}
+      >
+        {editingTransaction ? (
+          <TransactionForm
+            key={editingTransaction.id}
+            initial={editingTransaction}
+            onSubmit={(txData) => {
+              updateTransaction({ ...txData, id: editingTransaction.id });
+              setEditingTransaction(null);
+            }}
+            onCancel={() => setEditingTransaction(null)}
+          />
+        ) : null}
+      </Modal>
     </div>
   );
 }
