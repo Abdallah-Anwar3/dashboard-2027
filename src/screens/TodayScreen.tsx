@@ -167,10 +167,14 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     if (!journalText.trim()) {
       return;
     }
+    const closeLine = extractDayCloseLine(existingTodayJournal?.text ?? '');
+    const finalText = closeLine
+      ? upsertDayCloseLine(journalText.trim(), closeLine)
+      : journalText.trim();
     upsertJournalEntry({
       date: today,
       mood: journalMood,
-      text: journalText.trim(),
+      text: finalText,
     });
     setJustSaved(true);
     window.setTimeout(() => setJustSaved(false), 2000);
@@ -181,15 +185,16 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     if (!dayCloseText.trim()) {
       return;
     }
-    const nextText = upsertDayCloseLine(
-      existingTodayJournal?.text ?? '',
-      dayCloseText
-    );
+    const baseText = journalText.trim()
+      ? journalText.trim()
+      : (existingTodayJournal?.text ?? '');
+    const nextText = upsertDayCloseLine(baseText, dayCloseText);
     upsertJournalEntry({
       date: today,
       mood: existingTodayJournal?.mood ?? journalMood,
       text: nextText,
     });
+    setJournalText(nextText);
     setDayCloseSaved(true);
     window.setTimeout(() => setDayCloseSaved(false), 2000);
   };
