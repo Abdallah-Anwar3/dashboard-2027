@@ -87,10 +87,18 @@ export interface KeepStopStart {
   start: string[];
 }
 
+export interface NavigationTarget {
+  screen: ScreenId;
+  listKind?: ListKind;
+  reviewWeekStart?: string;
+  journalDate?: string;
+}
+
 export interface Settings {
   lang: Language;
   theme: Theme;
   reminderTime: string;
+  monthlyBudget?: number;
 }
 
 export interface DashboardData {

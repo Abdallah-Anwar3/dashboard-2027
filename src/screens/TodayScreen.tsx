@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   ListChecks,
   Moon,
+  Pencil,
   Plus,
   Sparkles,
   Target,
@@ -21,7 +22,7 @@ import {
   loadReviewBannerDismissedDate,
   saveReviewBannerDismissedDate,
 } from '../storage';
-import type { MoodScore, ScreenId } from '../types';
+import type { MoodScore, ScreenId, Task } from '../types';
 import {
   computeCommitments,
   computeDailyHabitCounts,
@@ -35,6 +36,7 @@ import {
   getTasksDueToday,
   isFriday,
   isTaskDone,
+  isTaskOverdue,
   todayKey,
   upsertDayCloseLine,
   type CommitmentItem,
@@ -51,6 +53,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     data,
     t,
     addTask,
+    updateTask,
     toggleTask,
     deleteTask,
     toggleHabitLog,
@@ -61,6 +64,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
   const lang = data.settings.lang;
 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [showAllCommitments, setShowAllCommitments] = useState(false);
   const [dismissedDate, setDismissedDate] = useState<string | null>(() =>
@@ -127,6 +131,21 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     [data.tasks, today]
   );
   const visibleTasks = showAllTasks ? dueTasks : dueTasks.slice(0, 3);
+
+  const goalMap = useMemo(
+    () => new Map(data.goals.map((goal) => [goal.id, goal])),
+    [data.goals]
+  );
+
+  const openCreateTaskModal = () => {
+    setEditingTask(null);
+    setTaskModalOpen(true);
+  };
+
+  const openEditTaskModal = (task: Task) => {
+    setEditingTask(task);
+    setTaskModalOpen(true);
+  };
 
   const activeHabits = useMemo(
     () => data.habits.filter((habit) => !habit.archivedAt),
@@ -243,7 +262,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
 
         <button
           type="button"
-          onClick={() => setTaskModalOpen(true)}
+          onClick={openCreateTaskModal}
           className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-600"
         >
           <Plus className="h-4 w-4" />
@@ -346,12 +365,16 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
             title={t.today.emptyTasksTitle}
             description={t.today.emptyTasksDescription}
             actionLabel={t.today.emptyTasksCta}
-            onAction={() => setTaskModalOpen(true)}
+            onAction={openCreateTaskModal}
           />
         ) : (
           <ul className="space-y-2.5">
             {visibleTasks.map((task) => {
               const done = isTaskDone(task, today);
+              const overdue = isTaskOverdue(task, today);
+              const linkedGoal = task.goalId
+                ? goalMap.get(task.goalId)
+                : undefined;
               return (
                 <li
                   key={task.id}
@@ -360,7 +383,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                   <button
                     type="button"
                     onClick={() => toggleTask(task.id)}
-                    className="flex flex-1 items-center gap-3 text-start"
+                    className="flex min-w-0 flex-1 items-center gap-3 text-start"
                   >
                     <span
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
@@ -372,31 +395,58 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                       {done ? <Check className="h-3.5 w-3.5" /> : null}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p
-                        className={`text-sm font-medium ${
-                          done
-                            ? 'text-slate-400 line-through dark:text-slate-500'
-                            : 'text-slate-900 dark:text-slate-100'
-                        }`}
-                      >
-                        {task.title}
-                      </p>
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {t.today.recurrence[task.recurrence]}
-                        {task.dueDate
-                          ? ` · ${formatShortDate(task.dueDate, lang)}`
-                          : ''}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p
+                          className={`text-sm font-medium ${
+                            done
+                              ? 'text-slate-400 line-through dark:text-slate-500'
+                              : 'text-slate-900 dark:text-slate-100'
+                          }`}
+                        >
+                          {task.title}
+                        </p>
+                        {overdue ? (
+                          <span className="rounded-md bg-rose-500/12 px-2 py-0.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                            {t.today.overdueBadge}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span>
+                          {t.today.recurrence[task.recurrence]}
+                          {task.dueDate
+                            ? ` · ${formatShortDate(task.dueDate, lang)}`
+                            : ''}
+                        </span>
+                        {linkedGoal ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                            <Target className="h-3 w-3" />
+                            <span className="max-w-[160px] truncate">
+                              {linkedGoal.title}
+                            </span>
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteTask(task.id)}
-                    aria-label={t.common.delete}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditTaskModal(task)}
+                      aria-label={t.today.editTaskAria}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteTask(task.id)}
+                      aria-label={t.common.delete}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </li>
               );
             })}
@@ -648,15 +698,28 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
 
       <Modal
         open={taskModalOpen}
-        title={t.today.addTask}
-        onClose={() => setTaskModalOpen(false)}
+        title={editingTask ? t.today.editTask : t.today.addTask}
+        onClose={() => {
+          setTaskModalOpen(false);
+          setEditingTask(null);
+        }}
       >
         <TaskForm
-          onSubmit={(task) => {
-            addTask(task);
+          key={editingTask?.id ?? 'new-task'}
+          initial={editingTask ?? undefined}
+          onSubmit={(taskData) => {
+            if (editingTask) {
+              updateTask({ ...taskData, id: editingTask.id });
+            } else {
+              addTask(taskData);
+            }
             setTaskModalOpen(false);
+            setEditingTask(null);
           }}
-          onCancel={() => setTaskModalOpen(false)}
+          onCancel={() => {
+            setTaskModalOpen(false);
+            setEditingTask(null);
+          }}
         />
       </Modal>
     </div>

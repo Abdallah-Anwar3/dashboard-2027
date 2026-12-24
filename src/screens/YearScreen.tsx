@@ -1,10 +1,19 @@
 import { useMemo, useState } from 'react';
-import { Calendar, Minus, Pencil, Plus, Target, Trash2 } from 'lucide-react';
+import {
+  Calendar,
+  ListPlus,
+  Minus,
+  Pencil,
+  Plus,
+  Target,
+  Trash2,
+} from 'lucide-react';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { GoalForm } from '../components/GoalForm';
 import { Modal } from '../components/Modal';
 import { ProgressRing } from '../components/ProgressRing';
+import { TaskForm } from '../components/TaskForm';
 import { useDashboard } from '../context/DashboardContext';
 import type { Goal, Task } from '../types';
 import {
@@ -16,10 +25,11 @@ import {
 } from '../utils/metrics';
 
 export function YearScreen() {
-  const { data, t, addGoal, updateGoal, deleteGoal, toggleTask } =
+  const { data, t, addGoal, updateGoal, deleteGoal, addTask, toggleTask } =
     useDashboard();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+  const [taskModalGoalId, setTaskModalGoalId] = useState<string | null>(null);
 
   const today = todayKey();
   const metrics = useMemo(() => computeYear2027Metrics(), []);
@@ -195,6 +205,14 @@ export function YearScreen() {
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
+                        onClick={() => setTaskModalGoalId(goal.id)}
+                        aria-label={t.year2027.addGoalTaskAria}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-emerald-600 dark:hover:bg-[#1a2330] dark:hover:text-emerald-400"
+                      >
+                        <ListPlus className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => openEditModal(goal)}
                         aria-label={t.year2027.editGoalAria}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-[#1a2330] dark:hover:text-slate-100"
@@ -278,6 +296,22 @@ export function YearScreen() {
             setModalOpen(false);
           }}
           onCancel={() => setModalOpen(false)}
+        />
+      </Modal>
+
+      <Modal
+        open={taskModalGoalId !== null}
+        title={t.today.addTask}
+        onClose={() => setTaskModalGoalId(null)}
+      >
+        <TaskForm
+          key={taskModalGoalId ?? 'goal-task'}
+          defaultGoalId={taskModalGoalId ?? undefined}
+          onSubmit={(task) => {
+            addTask(task);
+            setTaskModalGoalId(null);
+          }}
+          onCancel={() => setTaskModalGoalId(null)}
         />
       </Modal>
     </div>

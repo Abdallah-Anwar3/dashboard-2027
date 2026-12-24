@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import dayjs from 'dayjs';
-import { ClipboardCheck, Pencil, Sparkles, Target } from 'lucide-react';
+import {
+  Check,
+  ClipboardCheck,
+  Copy,
+  Pencil,
+  Sparkles,
+  Target,
+} from 'lucide-react';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { useDashboard } from '../context/DashboardContext';
@@ -9,6 +16,7 @@ import {
   computeGoalPercent,
   computeReviewAutoFill,
   computeWeeklyReviewSummary,
+  formatReviewMarkdown,
   formatShortDate,
   getReviewWeekRange,
 } from '../utils/metrics';
@@ -23,15 +31,25 @@ function appendSuggestion(current: string, suggestion: string): string {
   return `${current.trimEnd()}\n${suggestion}`;
 }
 
-export function ReviewScreen() {
+interface ReviewScreenProps {
+  initialWeekStart?: string;
+}
+
+export function ReviewScreen({ initialWeekStart }: ReviewScreenProps) {
   const { data, t, upsertReview } = useDashboard();
   const lang = data.settings.lang;
   const movedRef = useRef<HTMLTextAreaElement>(null);
 
   const currentRange = useMemo(() => getReviewWeekRange(), []);
   const [activeWeekStart, setActiveWeekStart] = useState(
-    currentRange.weekStart
+    initialWeekStart ?? currentRange.weekStart
   );
+
+  useEffect(() => {
+    if (initialWeekStart) {
+      setActiveWeekStart(initialWeekStart);
+    }
+  }, [initialWeekStart]);
 
   const activeRange = useMemo(() => {
     const end = dayjs(activeWeekStart).add(6, 'day').format('YYYY-MM-DD');
@@ -47,6 +65,7 @@ export function ReviewScreen() {
   const [stalled, setStalled] = useState(activeReview?.stalled ?? '');
   const [next, setNext] = useState(activeReview?.next ?? '');
   const [justSaved, setJustSaved] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
     setMoved(activeReview?.moved ?? '');
@@ -92,6 +111,44 @@ export function ReviewScreen() {
     setMoved((prev) => appendSuggestion(prev, suggestions.moved));
     setStalled((prev) => appendSuggestion(prev, suggestions.stalled));
     setNext((prev) => appendSuggestion(prev, suggestions.next));
+  };
+
+  const handleCopyMarkdown = async (review: Review, key: string) => {
+    const weekEnd = dayjs(review.weekStart).add(6, 'day').format('YYYY-MM-DD');
+    const reviewSummary =
+      review.weekStart === activeRange.weekStart
+        ? summary
+        : computeWeeklyReviewSummary(
+            data.habits,
+            data.habitLogs,
+            data.tasks,
+            data.goals,
+            review.weekStart,
+            weekEnd
+          );
+    const markdown = formatReviewMarkdown(
+      review,
+      weekEnd,
+      reviewSummary,
+      lang,
+      {
+        title: t.review.title,
+        habitsMetric: t.review.habitsMetricLabel,
+        tasksMetric: t.review.tasksMetricLabel,
+        movedGoals: t.review.movedGoalsLabel,
+        moved: t.review.movedLabel,
+        stalled: t.review.stalledLabel,
+        next: t.review.nextLabel,
+        emptyDash: t.common.noNotes,
+      }
+    );
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 2000);
+    } catch {
+      return;
+    }
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -224,7 +281,7 @@ export function ReviewScreen() {
                 {formatShortDate(activeRange.weekEnd, lang)}
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {justSaved ? (
                 <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                   {t.review.savedNotice}
@@ -237,6 +294,28 @@ export function ReviewScreen() {
               >
                 <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
                 <span>{t.review.autoFillButton}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void handleCopyMarkdown(
+                    { weekStart: activeWeekStart, moved, stalled, next },
+                    'form'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-200 dark:hover:bg-[#1a2330]"
+              >
+                {copiedKey === 'form' ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    <span>{t.review.copiedNotice}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>{t.review.copyButton}</span>
+                  </>
+                )}
               </button>
               {activeWeekStart !== currentRange.weekStart ? (
                 <button
@@ -330,6 +409,7 @@ export function ReviewScreen() {
                 .add(6, 'day')
                 .format('YYYY-MM-DD');
               const isCurrent = review.weekStart === currentRange.weekStart;
+              const isCopied = copiedKey === review.weekStart;
               return (
                 <li
                   key={review.weekStart}
@@ -347,14 +427,30 @@ export function ReviewScreen() {
                         </span>
                       ) : null}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleEditReview(review)}
-                      aria-label={t.review.editReviewAria}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleCopyMarkdown(review, review.weekStart)
+                        }
+                        aria-label={t.review.copyButton}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-emerald-600 dark:hover:bg-[#232f40] dark:hover:text-emerald-400"
+                      >
+                        {isCopied ? (
+                          <Check className="h-4 w-4 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEditReview(review)}
+                        aria-label={t.review.editReviewAria}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="mt-3 space-y-2.5 text-sm">

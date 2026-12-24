@@ -1,20 +1,59 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import dayjs from 'dayjs';
 import { BookOpen, Pencil, Trash2 } from 'lucide-react';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
+import {
+  MonthlyHeatmap,
+  type HeatmapDisplayCell,
+  type HeatmapTone,
+} from '../components/MonthlyHeatmap';
 import { useDashboard } from '../context/DashboardContext';
 import type { JournalEntry, MoodScore } from '../types';
-import { formatLongDate, todayKey } from '../utils/metrics';
+import {
+  computeMonthlyMoodHeatmap,
+  formatLongDate,
+  formatShortDate,
+  todayKey,
+} from '../utils/metrics';
 
 const MOOD_SCORES: MoodScore[] = [1, 2, 3, 4, 5];
 
-export function JournalScreen() {
+function moodToTone(mood?: MoodScore): HeatmapTone {
+  if (!mood) {
+    return 'empty';
+  }
+  if (mood <= 2) {
+    return 'low';
+  }
+  if (mood === 3) {
+    return 'mid';
+  }
+  if (mood === 4) {
+    return 'high';
+  }
+  return 'full';
+}
+
+interface JournalScreenProps {
+  initialDate?: string;
+}
+
+export function JournalScreen({ initialDate }: JournalScreenProps) {
   const { data, t, upsertJournalEntry, deleteJournalEntry } = useDashboard();
   const lang = data.settings.lang;
   const today = todayKey();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const [activeDate, setActiveDate] = useState(today);
+  const [activeDate, setActiveDate] = useState(initialDate ?? today);
+  const [moodFilter, setMoodFilter] = useState<MoodScore | 'all'>('all');
+  const [heatmapMonthOffset, setHeatmapMonthOffset] = useState(0);
+
+  useEffect(() => {
+    if (initialDate) {
+      setActiveDate(initialDate);
+    }
+  }, [initialDate]);
 
   const activeEntry = useMemo(
     () => data.journal.find((entry) => entry.date === activeDate),
@@ -34,6 +73,54 @@ export function JournalScreen() {
     [data.journal]
   );
 
+  const moodCounts = useMemo(() => {
+    const counts: Record<MoodScore, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (const entry of data.journal) {
+      counts[entry.mood] += 1;
+    }
+    return counts;
+  }, [data.journal]);
+
+  const filteredEntries = useMemo(
+    () =>
+      moodFilter === 'all'
+        ? sortedEntries
+        : sortedEntries.filter((entry) => entry.mood === moodFilter),
+    [sortedEntries, moodFilter]
+  );
+
+  const heatmapMonthKey = useMemo(
+    () =>
+      dayjs()
+        .startOf('month')
+        .add(heatmapMonthOffset, 'month')
+        .format('YYYY-MM'),
+    [heatmapMonthOffset]
+  );
+
+  const moodHeatmap = useMemo(
+    () => computeMonthlyMoodHeatmap(heatmapMonthKey, data.journal, today),
+    [heatmapMonthKey, data.journal, today]
+  );
+
+  const moodHeatmapCells = useMemo<HeatmapDisplayCell[]>(
+    () =>
+      moodHeatmap.cells.map((cell) => {
+        const moodCopy = cell.mood ? t.journal.moods[cell.mood] : undefined;
+        return {
+          date: cell.date,
+          day: cell.day,
+          badge: moodCopy?.emoji,
+          title: moodCopy
+            ? `${formatShortDate(cell.date, lang)} — ${moodCopy.label}`
+            : formatShortDate(cell.date, lang),
+          tone: moodToTone(cell.mood),
+          isToday: cell.isToday,
+        };
+      }),
+    [moodHeatmap.cells, lang, t.journal.moods]
+  );
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!text.trim()) {
@@ -51,6 +138,12 @@ export function JournalScreen() {
 
   const handleEdit = (entry: JournalEntry) => {
     setActiveDate(entry.date);
+    textareaRef.current?.focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectHeatmapDate = (date: string) => {
+    setActiveDate(date);
     textareaRef.current?.focus();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -145,10 +238,64 @@ export function JournalScreen() {
         </form>
       </Card>
 
+      {data.journal.length > 0 ? (
+        <MonthlyHeatmap
+          title={t.journal.moodHeatmapTitle}
+          monthKey={heatmapMonthKey}
+          lang={lang}
+          previousLabel={t.money.previousMonth}
+          currentLabel={t.money.currentMonth}
+          nextLabel={t.money.nextMonth}
+          leadingBlankDays={moodHeatmap.leadingBlankDays}
+          cells={moodHeatmapCells}
+          onPrevMonth={() => setHeatmapMonthOffset((prev) => prev - 1)}
+          onCurrentMonth={() => setHeatmapMonthOffset(0)}
+          onNextMonth={() => setHeatmapMonthOffset((prev) => prev + 1)}
+          onSelectDate={handleSelectHeatmapDate}
+        />
+      ) : null}
+
       <Card className="space-y-4">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          {t.journal.entriesTitle}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            {t.journal.entriesTitle}
+          </h2>
+          {sortedEntries.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMoodFilter('all')}
+                className={`rounded-xl border px-2.5 py-1 text-xs font-medium transition ${
+                  moodFilter === 'all'
+                    ? 'border-emerald-500 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-[#243041] dark:bg-[#171f2b] dark:text-slate-300'
+                }`}
+              >
+                {t.journal.filterAll} ({sortedEntries.length})
+              </button>
+              {MOOD_SCORES.map((score) => {
+                const moodCopy = t.journal.moods[score];
+                const active = moodFilter === score;
+                return (
+                  <button
+                    key={score}
+                    type="button"
+                    onClick={() => setMoodFilter(score)}
+                    aria-label={moodCopy.label}
+                    className={`tabular-nums inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-medium transition ${
+                      active
+                        ? 'border-emerald-500 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 dark:border-[#243041] dark:bg-[#171f2b] dark:text-slate-300'
+                    }`}
+                  >
+                    <span>{moodCopy.emoji}</span>
+                    <span>{moodCounts[score]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
 
         {sortedEntries.length === 0 ? (
           <EmptyState
@@ -158,9 +305,13 @@ export function JournalScreen() {
             actionLabel={t.journal.emptyCta}
             onAction={focusEditor}
           />
+        ) : filteredEntries.length === 0 ? (
+          <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+            {t.journal.filterEmpty}
+          </p>
         ) : (
           <ul className="space-y-3">
-            {sortedEntries.map((entry) => {
+            {filteredEntries.map((entry) => {
               const moodCopy = t.journal.moods[entry.mood];
               return (
                 <li

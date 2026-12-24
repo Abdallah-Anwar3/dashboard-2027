@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Book,
   Check,
@@ -21,13 +21,23 @@ const LIST_TABS: { id: ListKind; icon: typeof Book }[] = [
   { id: 'gifts', icon: Gift },
 ];
 
-export function ListsScreen() {
+interface ListsScreenProps {
+  initialTab?: ListKind;
+}
+
+export function ListsScreen({ initialTab }: ListsScreenProps) {
   const { data, t, addListItem, toggleListItem, deleteListItem } =
     useDashboard();
-  const [activeTab, setActiveTab] = useState<ListKind>('books');
+  const [activeTab, setActiveTab] = useState<ListKind>(initialTab ?? 'books');
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const titleInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   const itemsForTab = useMemo(
     () => data.listItems.filter((item) => item.list === activeTab),

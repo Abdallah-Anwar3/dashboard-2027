@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Flame,
+  Pencil,
   Plus,
   RotateCcw,
 } from 'lucide-react';
@@ -16,21 +17,53 @@ import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { HabitForm } from '../components/HabitForm';
 import { Modal } from '../components/Modal';
+import {
+  MonthlyHeatmap,
+  type HeatmapDisplayCell,
+  type HeatmapTone,
+} from '../components/MonthlyHeatmap';
 import { useDashboard } from '../context/DashboardContext';
+import type { Habit } from '../types';
 import {
   computeDayCompletionPercent,
   computeHabitStreak,
+  computeMonthlyHabitHeatmap,
   formatShortDate,
   getHabitWeeklyTarget,
   getWeekDates,
   todayKey,
 } from '../utils/metrics';
 
+function percentToTone(percent: number): HeatmapTone {
+  if (percent <= 0) {
+    return 'empty';
+  }
+  if (percent < 50) {
+    return 'low';
+  }
+  if (percent < 80) {
+    return 'mid';
+  }
+  if (percent < 100) {
+    return 'high';
+  }
+  return 'full';
+}
+
 export function HabitsScreen() {
-  const { data, t, addHabit, archiveHabit, restoreHabit, toggleHabitLog } =
-    useDashboard();
+  const {
+    data,
+    t,
+    addHabit,
+    updateHabit,
+    archiveHabit,
+    restoreHabit,
+    toggleHabitLog,
+  } = useDashboard();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [heatmapMonthOffset, setHeatmapMonthOffset] = useState(0);
 
   const lang = data.settings.lang;
   const today = todayKey();
@@ -46,10 +79,53 @@ export function HabitsScreen() {
     [data.habits]
   );
 
+  const hasDailyHabits = useMemo(
+    () => activeHabits.some((habit) => habit.cadence === 'daily'),
+    [activeHabits]
+  );
+
   const logSet = useMemo(
     () => new Set(data.habitLogs.map((log) => `${log.habitId}:${log.date}`)),
     [data.habitLogs]
   );
+
+  const heatmapMonthKey = useMemo(
+    () => dayjs().startOf('month').add(heatmapMonthOffset, 'month').format('YYYY-MM'),
+    [heatmapMonthOffset]
+  );
+
+  const heatmapData = useMemo(
+    () =>
+      computeMonthlyHabitHeatmap(
+        heatmapMonthKey,
+        activeHabits,
+        data.habitLogs,
+        today
+      ),
+    [heatmapMonthKey, activeHabits, data.habitLogs, today]
+  );
+
+  const heatmapCells = useMemo<HeatmapDisplayCell[]>(
+    () =>
+      heatmapData.cells.map((cell) => ({
+        date: cell.date,
+        day: cell.day,
+        title: `${formatShortDate(cell.date, lang)} — ${cell.completed}/${cell.total} (${cell.percent}${t.common.percentSymbol})`,
+        tone: percentToTone(cell.percent),
+        isToday: cell.isToday,
+      })),
+    [heatmapData.cells, lang, t.common.percentSymbol]
+  );
+
+  const openCreateModal = () => {
+    setEditingHabit(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (habit: Habit) => {
+    setEditingHabit(habit);
+    setModalOpen(true);
+  };
 
   const isRtl = lang === 'ar';
 
@@ -61,7 +137,7 @@ export function HabitsScreen() {
         </h1>
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
+          onClick={openCreateModal}
           className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-600"
         >
           <Plus className="h-4 w-4" />
@@ -75,7 +151,7 @@ export function HabitsScreen() {
           title={t.habits.emptyTitle}
           description={t.habits.emptyDescription}
           actionLabel={t.habits.emptyCta}
-          onAction={() => setModalOpen(true)}
+          onAction={openCreateModal}
         />
       ) : (
         <Card className="space-y-5">
@@ -120,7 +196,7 @@ export function HabitsScreen() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] border-collapse">
+            <table className="w-full min-w-[650px] border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-[#1e2836]">
                   <th className="py-3 text-start text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -156,7 +232,7 @@ export function HabitsScreen() {
                   <th className="px-2 py-3 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
                     {t.habits.streakColumn}
                   </th>
-                  <th className="w-10 py-3" />
+                  <th className="w-20 py-3" />
                 </tr>
               </thead>
 
@@ -167,6 +243,17 @@ export function HabitsScreen() {
                     habit.cadence === 'daily'
                       ? t.habits.daysShort
                       : t.habits.weeksShort;
+                  const weeklyTarget = getHabitWeeklyTarget(habit);
+                  const weeklyLoggedCount =
+                    habit.cadence === 'weekly'
+                      ? weekDates.reduce(
+                          (acc, dateStr) =>
+                            acc + (logSet.has(`${habit.id}:${dateStr}`) ? 1 : 0),
+                          0
+                        )
+                      : 0;
+                  const weeklyGoalMet = weeklyLoggedCount >= weeklyTarget;
+
                   return (
                     <tr key={habit.id}>
                       <td className="py-3.5 pe-3">
@@ -176,13 +263,26 @@ export function HabitsScreen() {
                             style={{ backgroundColor: habit.color }}
                           />
                           <div>
-                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                              {habit.name}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                {habit.name}
+                              </p>
+                              {habit.cadence === 'weekly' ? (
+                                <span
+                                  className={`tabular-nums rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
+                                    weeklyGoalMet
+                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                      : 'bg-slate-100 text-slate-600 dark:bg-[#171f2b] dark:text-slate-300'
+                                  }`}
+                                >
+                                  {weeklyLoggedCount}/{weeklyTarget}
+                                </span>
+                              ) : null}
+                            </div>
                             <p className="tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
                               {habit.cadence === 'daily'
                                 ? t.habits.cadenceDaily
-                                : `${t.habits.cadenceWeekly} · ${getHabitWeeklyTarget(habit)} ${t.habits.perWeekShort}`}
+                                : `${t.habits.cadenceWeekly} · ${weeklyTarget} ${t.habits.perWeekShort}`}
                             </p>
                           </div>
                         </div>
@@ -230,14 +330,24 @@ export function HabitsScreen() {
                       </td>
 
                       <td className="py-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => archiveHabit(habit.id)}
-                          aria-label={t.habits.archiveHabitAria}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-[#1a2330] dark:hover:text-slate-200"
-                        >
-                          <Archive className="h-4 w-4" />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(habit)}
+                            aria-label={t.habits.editHabitAria}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-[#1a2330] dark:hover:text-slate-100"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => archiveHabit(habit.id)}
+                            aria-label={t.habits.archiveHabitAria}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-[#1a2330] dark:hover:text-slate-200"
+                          >
+                            <Archive className="h-4 w-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -275,6 +385,22 @@ export function HabitsScreen() {
           </div>
         </Card>
       )}
+
+      {hasDailyHabits ? (
+        <MonthlyHeatmap
+          title={t.habits.heatmapTitle}
+          monthKey={heatmapMonthKey}
+          lang={lang}
+          previousLabel={t.money.previousMonth}
+          currentLabel={t.money.currentMonth}
+          nextLabel={t.money.nextMonth}
+          leadingBlankDays={heatmapData.leadingBlankDays}
+          cells={heatmapCells}
+          onPrevMonth={() => setHeatmapMonthOffset((prev) => prev - 1)}
+          onCurrentMonth={() => setHeatmapMonthOffset(0)}
+          onNextMonth={() => setHeatmapMonthOffset((prev) => prev + 1)}
+        />
+      ) : null}
 
       {archivedHabits.length > 0 ? (
         <Card className="space-y-4">
@@ -332,15 +458,34 @@ export function HabitsScreen() {
 
       <Modal
         open={modalOpen}
-        title={t.habits.addHabit}
-        onClose={() => setModalOpen(false)}
+        title={editingHabit ? t.habits.editHabit : t.habits.addHabit}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingHabit(null);
+        }}
       >
         <HabitForm
-          onSubmit={(habit) => {
-            addHabit(habit);
+          key={editingHabit?.id ?? 'new-habit'}
+          initial={editingHabit ?? undefined}
+          onSubmit={(habitData) => {
+            if (editingHabit) {
+              updateHabit({
+                ...habitData,
+                id: editingHabit.id,
+                ...(editingHabit.archivedAt
+                  ? { archivedAt: editingHabit.archivedAt }
+                  : {}),
+              });
+            } else {
+              addHabit(habitData);
+            }
             setModalOpen(false);
+            setEditingHabit(null);
           }}
-          onCancel={() => setModalOpen(false)}
+          onCancel={() => {
+            setModalOpen(false);
+            setEditingHabit(null);
+          }}
         />
       </Modal>
     </div>

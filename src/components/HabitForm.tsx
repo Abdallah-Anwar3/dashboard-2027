@@ -12,16 +12,21 @@ const HABIT_COLORS = [
 ];
 
 interface HabitFormProps {
+  initial?: Habit;
   onSubmit: (habit: Omit<Habit, 'id'>) => void;
   onCancel: () => void;
 }
 
-export function HabitForm({ onSubmit, onCancel }: HabitFormProps) {
+export function HabitForm({ initial, onSubmit, onCancel }: HabitFormProps) {
   const { t } = useDashboard();
-  const [name, setName] = useState('');
-  const [color, setColor] = useState(HABIT_COLORS[0]);
-  const [cadence, setCadence] = useState<HabitCadence>('daily');
-  const [targetPerWeek, setTargetPerWeek] = useState('3');
+  const [name, setName] = useState(initial?.name ?? '');
+  const [color, setColor] = useState(initial?.color ?? HABIT_COLORS[0]);
+  const [cadence, setCadence] = useState<HabitCadence>(
+    initial?.cadence ?? 'daily'
+  );
+  const [targetPerWeek, setTargetPerWeek] = useState(
+    String(initial?.targetPerWeek ?? 3)
+  );
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();

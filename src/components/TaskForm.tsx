@@ -4,18 +4,31 @@ import type { Task, TaskRecurrence } from '../types';
 import { todayKey } from '../utils/metrics';
 
 interface TaskFormProps {
+  initial?: Task;
+  defaultGoalId?: string;
   onSubmit: (task: Omit<Task, 'id'>) => void;
   onCancel: () => void;
 }
 
 const RECURRENCES: TaskRecurrence[] = ['once', 'daily', 'weekly', 'monthly'];
 
-export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
+export function TaskForm({
+  initial,
+  defaultGoalId,
+  onSubmit,
+  onCancel,
+}: TaskFormProps) {
   const { data, t } = useDashboard();
-  const [title, setTitle] = useState('');
-  const [recurrence, setRecurrence] = useState<TaskRecurrence>('once');
-  const [dueDate, setDueDate] = useState(todayKey());
-  const [goalId, setGoalId] = useState('');
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [recurrence, setRecurrence] = useState<TaskRecurrence>(
+    initial?.recurrence ?? 'once'
+  );
+  const [dueDate, setDueDate] = useState(
+    initial ? (initial.dueDate ?? '') : todayKey()
+  );
+  const [goalId, setGoalId] = useState(
+    initial?.goalId ?? defaultGoalId ?? ''
+  );
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -27,6 +40,7 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
       recurrence,
       dueDate: recurrence === 'once' ? dueDate || undefined : undefined,
       goalId: goalId || undefined,
+      ...(initial?.lastDoneDate ? { lastDoneDate: initial.lastDoneDate } : {}),
     });
   };
 

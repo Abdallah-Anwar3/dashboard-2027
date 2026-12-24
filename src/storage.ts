@@ -170,6 +170,12 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
     typeof s.reminderTime === 'string' && s.reminderTime.trim().length > 0
       ? s.reminderTime
       : defaults.settings.reminderTime;
+  const monthlyBudget =
+    typeof s.monthlyBudget === 'number' &&
+    Number.isFinite(s.monthlyBudget) &&
+    s.monthlyBudget > 0
+      ? s.monthlyBudget
+      : undefined;
 
   const tasks = raw.tasks
     .map(migrateTask)
@@ -200,6 +206,7 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
       lang,
       theme,
       reminderTime,
+      ...(monthlyBudget !== undefined ? { monthlyBudget } : {}),
     },
   };
 }

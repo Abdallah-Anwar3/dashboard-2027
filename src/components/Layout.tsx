@@ -14,12 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import { useDashboard } from '../context/DashboardContext';
-import type { ScreenId } from '../types';
+import type { NavigationTarget, ScreenId } from '../types';
 import { GlobalSearchModal } from './GlobalSearchModal';
 
 interface LayoutProps {
   activeScreen: ScreenId;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (target: NavigationTarget) => void;
   children: ReactNode;
 }
 
@@ -67,7 +67,12 @@ export function Layout({ activeScreen, onNavigate, children }: LayoutProps) {
   }, []);
 
   const handleSelect = (screen: ScreenId) => {
-    onNavigate(screen);
+    onNavigate({ screen });
+    setMoreOpen(false);
+  };
+
+  const handleSearchNavigate = (target: NavigationTarget) => {
+    onNavigate(target);
     setMoreOpen(false);
   };
 
@@ -234,7 +239,7 @@ export function Layout({ activeScreen, onNavigate, children }: LayoutProps) {
       <GlobalSearchModal
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
-        onNavigate={handleSelect}
+        onNavigate={handleSearchNavigate}
       />
     </div>
   );

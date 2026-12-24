@@ -42,6 +42,49 @@ function parseReminderHour(reminderTime) {
   return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : null;
 }
 
+function mondayOfWeek(dateStr) {
+  const parts = String(dateStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n))) {
+    return '';
+  }
+  const [year, month, day] = parts;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - daysSinceMonday);
+  return date.toISOString().slice(0, 10);
+}
+
+function getHabitWeeklyTarget(habit) {
+  if (
+    typeof habit.targetPerWeek === 'number' &&
+    Number.isFinite(habit.targetPerWeek) &&
+    habit.targetPerWeek >= 1
+  ) {
+    return Math.min(7, Math.floor(habit.targetPerWeek));
+  }
+  return 1;
+}
+
+function isTaskDone(task, todayStr) {
+  if (!task.lastDoneDate) {
+    return false;
+  }
+  switch (task.recurrence) {
+    case 'once':
+      return true;
+    case 'daily':
+      return task.lastDoneDate === todayStr;
+    case 'weekly':
+      return mondayOfWeek(task.lastDoneDate) === mondayOfWeek(todayStr);
+    case 'monthly':
+      return (
+        String(task.lastDoneDate).slice(0, 7) === String(todayStr).slice(0, 7)
+      );
+    default:
+      return task.lastDoneDate === todayStr;
+  }
+}
+
 function buildReminderMessage(pendingNames) {
   const total = pendingNames.length;
   const preview = pendingNames.slice(0, 3).join('، ');
@@ -71,24 +114,49 @@ async function processUser(uid) {
     const habitLogs = Array.isArray(data.habitLogs) ? data.habitLogs : [];
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
 
+    const currentWeekMonday = mondayOfWeek(today);
+
     const completedHabitIds = new Set(
       habitLogs
         .filter((log) => log && log.date === today)
         .map((log) => log.habitId)
     );
 
-    const pendingHabits = habits.filter(
-      (habit) => habit && !completedHabitIds.has(habit.id)
-    );
+    const weeklyDatesByHabit = new Map();
+    for (const log of habitLogs) {
+      if (!log || !log.habitId || !log.date) {
+        continue;
+      }
+      if (mondayOfWeek(log.date) !== currentWeekMonday) {
+        continue;
+      }
+      let set = weeklyDatesByHabit.get(log.habitId);
+      if (!set) {
+        set = new Set();
+        weeklyDatesByHabit.set(log.habitId, set);
+      }
+      set.add(log.date);
+    }
+
+    const pendingHabits = habits.filter((habit) => {
+      if (!habit || habit.archivedAt) {
+        return false;
+      }
+      if (habit.cadence === 'weekly') {
+        const weekCount = weeklyDatesByHabit.get(habit.id)?.size ?? 0;
+        return weekCount < getHabitWeeklyTarget(habit);
+      }
+      return !completedHabitIds.has(habit.id);
+    });
 
     const pendingTasks = tasks.filter((task) => {
-      if (!task) {
+      if (!task || isTaskDone(task, today)) {
         return false;
       }
       if (task.recurrence === 'once') {
-        return !task.lastDoneDate && (!task.dueDate || task.dueDate <= today);
+        return !task.dueDate || task.dueDate <= today;
       }
-      return task.lastDoneDate !== today;
+      return true;
     });
 
     const pendingNames = [

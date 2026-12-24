@@ -6,7 +6,11 @@ import type {
   Goal,
   Habit,
   HabitLog,
+  JournalEntry,
   Language,
+  ListKind,
+  MoodScore,
+  Review,
   ScreenId,
   Task,
   Transaction,
@@ -580,6 +584,9 @@ export interface SearchResultItem {
   subtitle?: string;
   meta?: string;
   screen: ScreenId;
+  listKind?: ListKind;
+  reviewWeekStart?: string;
+  journalDate?: string;
 }
 
 export interface SearchResultGroup {
@@ -634,6 +641,7 @@ export function searchDashboard(
       title: entry.text,
       meta: formatShortDate(entry.date, lang),
       screen: 'journal',
+      journalDate: entry.date,
     }));
   if (journalItems.length > 0) {
     groups.push({ key: 'journal', items: journalItems });
@@ -659,6 +667,7 @@ export function searchDashboard(
       title: item.title,
       subtitle: item.note,
       screen: 'lists',
+      listKind: item.list,
     }));
   if (listItems.length > 0) {
     groups.push({ key: 'listItems', items: listItems });
@@ -680,6 +689,7 @@ export function searchDashboard(
         title: formatShortDate(review.weekStart, lang),
         subtitle: snippet,
         screen: 'review',
+        reviewWeekStart: review.weekStart,
       };
     });
   if (reviewItems.length > 0) {
@@ -687,6 +697,156 @@ export function searchDashboard(
   }
 
   return groups;
+}
+
+export interface CategoryBreakdownItem {
+  category: string;
+  amount: number;
+  percent: number;
+}
+
+export function computeCategoryBreakdown(
+  transactions: Transaction[],
+  referenceMonth: string
+): CategoryBreakdownItem[] {
+  const totals = new Map<string, number>();
+  let grandTotal = 0;
+
+  for (const tx of transactions) {
+    if (tx.type !== 'expense' || tx.date.slice(0, 7) !== referenceMonth) {
+      continue;
+    }
+    const key = tx.category.trim();
+    if (!key) {
+      continue;
+    }
+    totals.set(key, (totals.get(key) ?? 0) + tx.amount);
+    grandTotal += tx.amount;
+  }
+
+  if (grandTotal <= 0) {
+    return [];
+  }
+
+  return Array.from(totals.entries())
+    .map(([category, amount]) => ({
+      category,
+      amount,
+      percent: Math.round((amount / grandTotal) * 100),
+    }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
+export interface HabitHeatmapCell {
+  date: string;
+  day: number;
+  completed: number;
+  total: number;
+  percent: number;
+  isToday: boolean;
+}
+
+export function computeMonthlyHabitHeatmap(
+  monthKey: string,
+  habits: Habit[],
+  logs: HabitLog[],
+  todayStr: string
+): { leadingBlankDays: number; cells: HabitHeatmapCell[] } {
+  const firstDay = dayjs(`${monthKey}-01`).startOf('day');
+  const daysInMonth = firstDay.daysInMonth();
+  const leadingBlankDays = (firstDay.day() + 6) % 7;
+
+  const cells: HabitHeatmapCell[] = [];
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = firstDay.date(day).format('YYYY-MM-DD');
+    const { completed, total } = computeDailyHabitCounts(date, habits, logs);
+    const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+    cells.push({
+      date,
+      day,
+      completed,
+      total,
+      percent,
+      isToday: date === todayStr,
+    });
+  }
+
+  return { leadingBlankDays, cells };
+}
+
+export interface MoodHeatmapCell {
+  date: string;
+  day: number;
+  mood?: MoodScore;
+  isToday: boolean;
+}
+
+export function computeMonthlyMoodHeatmap(
+  monthKey: string,
+  entries: JournalEntry[],
+  todayStr: string
+): { leadingBlankDays: number; cells: MoodHeatmapCell[] } {
+  const firstDay = dayjs(`${monthKey}-01`).startOf('day');
+  const daysInMonth = firstDay.daysInMonth();
+  const leadingBlankDays = (firstDay.day() + 6) % 7;
+
+  const entryMap = new Map(entries.map((entry) => [entry.date, entry.mood]));
+  const cells: MoodHeatmapCell[] = [];
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = firstDay.date(day).format('YYYY-MM-DD');
+    cells.push({
+      date,
+      day,
+      mood: entryMap.get(date),
+      isToday: date === todayStr,
+    });
+  }
+
+  return { leadingBlankDays, cells };
+}
+
+export interface ReviewMarkdownLabels {
+  title: string;
+  habitsMetric: string;
+  tasksMetric: string;
+  movedGoals: string;
+  moved: string;
+  stalled: string;
+  next: string;
+  emptyDash: string;
+}
+
+export function formatReviewMarkdown(
+  review: Review,
+  weekEnd: string,
+  summary: WeeklyReviewSummary,
+  lang: Language,
+  labels: ReviewMarkdownLabels
+): string {
+  const headerRange = `${formatShortDate(review.weekStart, lang)} — ${formatShortDate(weekEnd, lang)}`;
+  const movedGoalsList =
+    summary.movedGoals.length > 0
+      ? summary.movedGoals
+          .map((goal) => `${goal.title} (${computeGoalPercent(goal)}%)`)
+          .join('، ')
+      : labels.emptyDash;
+
+  return [
+    `# ${labels.title} (${headerRange})`,
+    '',
+    `- **${labels.habitsMetric}:** ${summary.habitsCompleted}/${summary.habitsPossible} (${summary.habitsPercent}%)`,
+    `- **${labels.tasksMetric}:** ${summary.tasksDone}`,
+    `- **${labels.movedGoals}:** ${movedGoalsList}`,
+    '',
+    `## ${labels.moved}`,
+    review.moved.trim() || labels.emptyDash,
+    '',
+    `## ${labels.stalled}`,
+    review.stalled.trim() || labels.emptyDash,
+    '',
+    `## ${labels.next}`,
+    review.next.trim() || labels.emptyDash,
+  ].join('\n');
 }
 
 export function formatAmount(amount: number, lang: Language): string {

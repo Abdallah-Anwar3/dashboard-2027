@@ -31,6 +31,9 @@ export interface Dictionary {
     topTasksTitle: string;
     topTasksSubtitle: string;
     addTask: string;
+    editTask: string;
+    editTaskAria: string;
+    overdueBadge: string;
     manageTasks: string;
     showLess: string;
     emptyTasksTitle: string;
@@ -102,6 +105,7 @@ export interface Dictionary {
     goalsCountLabel: string;
     addGoal: string;
     editGoal: string;
+    addGoalTaskAria: string;
     deleteGoalAria: string;
     editGoalAria: string;
     incrementAria: string;
@@ -130,6 +134,8 @@ export interface Dictionary {
   habits: {
     title: string;
     addHabit: string;
+    editHabit: string;
+    editHabitAria: string;
     habitNameLabel: string;
     habitNameHint: string;
     colorLabel: string;
@@ -146,6 +152,7 @@ export interface Dictionary {
     previousWeek: string;
     nextWeek: string;
     currentWeek: string;
+    heatmapTitle: string;
     archiveHabitAria: string;
     archivedSectionTitle: string;
     archivedOnPrefix: string;
@@ -158,9 +165,19 @@ export interface Dictionary {
   };
   money: {
     title: string;
+    previousMonth: string;
+    currentMonth: string;
+    nextMonth: string;
     thisMonthIncome: string;
     thisMonthExpense: string;
     thisMonthBalance: string;
+    budgetTitle: string;
+    budgetUnsetHint: string;
+    setBudget: string;
+    editBudget: string;
+    budgetInputHint: string;
+    budgetExceededPrefix: string;
+    topCategoriesTitle: string;
     monthlyChartTitle: string;
     monthlyChartEmpty: string;
     income: string;
@@ -190,11 +207,14 @@ export interface Dictionary {
     todaySectionTitle: string;
     editingDatePrefix: string;
     moodLabel: string;
+    moodHeatmapTitle: string;
     entryLabel: string;
     entryHint: string;
     saveEntry: string;
     updateEntry: string;
     entriesTitle: string;
+    filterAll: string;
+    filterEmpty: string;
     todayBadge: string;
     editEntryAria: string;
     deleteEntryAria: string;
@@ -212,6 +232,8 @@ export interface Dictionary {
     formTitle: string;
     editingWeekPrefix: string;
     autoFillButton: string;
+    copyButton: string;
+    copiedNotice: string;
     movedLabel: string;
     stalledLabel: string;
     nextLabel: string;
@@ -335,6 +357,9 @@ export const translations: Record<Language, Dictionary> = {
       topTasksTitle: 'أهم ٣ مهام اليوم',
       topTasksSubtitle: 'ركّز على ما يصنع الفرق الأكبر اليوم',
       addTask: 'إضافة مهمة',
+      editTask: 'تعديل المهمة',
+      editTaskAria: 'تعديل المهمة',
+      overdueBadge: 'متأخر',
       manageTasks: 'عرض جميع المهام',
       showLess: 'عرض أهم ٣ فقط',
       emptyTasksTitle: 'لا توجد مهام مستحقة اليوم',
@@ -412,6 +437,7 @@ export const translations: Record<Language, Dictionary> = {
       goalsCountLabel: 'الأهداف النشطة',
       addGoal: 'هدف جديد',
       editGoal: 'تعديل الهدف',
+      addGoalTaskAria: 'إضافة مهمة لهذا الهدف',
       deleteGoalAria: 'حذف الهدف',
       editGoalAria: 'تعديل الهدف',
       incrementAria: 'زيادة التقدم',
@@ -440,6 +466,8 @@ export const translations: Record<Language, Dictionary> = {
     habits: {
       title: 'العادات',
       addHabit: 'عادة جديدة',
+      editHabit: 'تعديل العادة',
+      editHabitAria: 'تعديل العادة',
       habitNameLabel: 'اسم العادة',
       habitNameHint: 'مثال: القراءة، المشي، الصلاة في وقتها',
       colorLabel: 'اللون',
@@ -456,6 +484,7 @@ export const translations: Record<Language, Dictionary> = {
       previousWeek: 'الأسبوع السابق',
       nextWeek: 'الأسبوع التالي',
       currentWeek: 'هذا الأسبوع',
+      heatmapTitle: 'التزام الشهر',
       archiveHabitAria: 'أرشفة العادة',
       archivedSectionTitle: 'العادات المؤرشفة',
       archivedOnPrefix: 'أُرشفت في',
@@ -468,9 +497,19 @@ export const translations: Record<Language, Dictionary> = {
     },
     money: {
       title: 'المال',
-      thisMonthIncome: 'دخل هذا الشهر',
-      thisMonthExpense: 'مصروف هذا الشهر',
+      previousMonth: 'الشهر السابق',
+      currentMonth: 'هذا الشهر',
+      nextMonth: 'الشهر التالي',
+      thisMonthIncome: 'دخل الشهر',
+      thisMonthExpense: 'مصروف الشهر',
       thisMonthBalance: 'صافي الرصيد',
+      budgetTitle: 'حد الإنفاق الشهري',
+      budgetUnsetHint: 'اختياري — حدد ميزانية شهرية لمتابعة مصروفاتك',
+      setBudget: 'تحديد حد',
+      editBudget: 'تعديل الحد',
+      budgetInputHint: 'مثال: 10000 (اتركه فارغاً للإلغاء)',
+      budgetExceededPrefix: 'تجاوزت الحد بـ',
+      topCategoriesTitle: 'أكثر الفئات صرفاً',
       monthlyChartTitle: 'الدخل مقابل المصروف شهرياً',
       monthlyChartEmpty: 'أضف معاملات مالية ليظهر الرسم البياني الشهري.',
       income: 'دخل',
@@ -500,11 +539,14 @@ export const translations: Record<Language, Dictionary> = {
       todaySectionTitle: 'تدوينة اليوم',
       editingDatePrefix: 'تعديل تدوينة',
       moodLabel: 'كيف كان مزاجك؟',
+      moodHeatmapTitle: 'خريطة المزاج الشهرية',
       entryLabel: 'أفكارك وملاحظاتك',
       entryHint: 'دوّن ما مررت به اليوم بحرية ووضوح...',
       saveEntry: 'حفظ التدوينة',
       updateEntry: 'تحديث التدوينة',
       entriesTitle: 'السجل السابق',
+      filterAll: 'الكل',
+      filterEmpty: 'لا توجد تدوينات بهذا المزاج.',
       todayBadge: 'اليوم',
       editEntryAria: 'تعديل التدوينة',
       deleteEntryAria: 'حذف التدوينة',
@@ -528,6 +570,8 @@ export const translations: Record<Language, Dictionary> = {
       formTitle: 'مراجعة هذا الأسبوع',
       editingWeekPrefix: 'تعديل مراجعة أسبوع',
       autoFillButton: 'املأ تلقائي',
+      copyButton: 'نسخ كنص',
+      copiedNotice: 'تم النسخ',
       movedLabel: 'إيه اللي اتحرك؟',
       stalledLabel: 'إيه اللي وقف؟',
       nextLabel: 'أول حاجة الأسبوع الجاي',
@@ -684,6 +728,9 @@ export const translations: Record<Language, Dictionary> = {
       topTasksTitle: 'Top 3 priorities today',
       topTasksSubtitle: 'Focus on the three things that matter most',
       addTask: 'Add task',
+      editTask: 'Edit task',
+      editTaskAria: 'Edit task',
+      overdueBadge: 'Overdue',
       manageTasks: 'Show all tasks',
       showLess: 'Show top 3 only',
       emptyTasksTitle: 'No tasks due today',
@@ -761,6 +808,7 @@ export const translations: Record<Language, Dictionary> = {
       goalsCountLabel: 'Active goals',
       addGoal: 'New goal',
       editGoal: 'Edit goal',
+      addGoalTaskAria: 'Add task for this goal',
       deleteGoalAria: 'Delete goal',
       editGoalAria: 'Edit goal',
       incrementAria: 'Increase progress',
@@ -789,6 +837,8 @@ export const translations: Record<Language, Dictionary> = {
     habits: {
       title: 'Habits',
       addHabit: 'New habit',
+      editHabit: 'Edit habit',
+      editHabitAria: 'Edit habit',
       habitNameLabel: 'Habit name',
       habitNameHint: 'e.g. Reading, Morning walk, Journaling',
       colorLabel: 'Color',
@@ -805,6 +855,7 @@ export const translations: Record<Language, Dictionary> = {
       previousWeek: 'Previous week',
       nextWeek: 'Next week',
       currentWeek: 'This week',
+      heatmapTitle: 'Monthly consistency',
       archiveHabitAria: 'Archive habit',
       archivedSectionTitle: 'Archived habits',
       archivedOnPrefix: 'Archived',
@@ -817,9 +868,19 @@ export const translations: Record<Language, Dictionary> = {
     },
     money: {
       title: 'Money',
-      thisMonthIncome: 'This month income',
-      thisMonthExpense: 'This month expense',
+      previousMonth: 'Previous month',
+      currentMonth: 'This month',
+      nextMonth: 'Next month',
+      thisMonthIncome: 'Month income',
+      thisMonthExpense: 'Month expense',
       thisMonthBalance: 'Net balance',
+      budgetTitle: 'Monthly spending limit',
+      budgetUnsetHint: 'Optional — set a monthly limit to track spending',
+      setBudget: 'Set limit',
+      editBudget: 'Edit limit',
+      budgetInputHint: 'e.g. 10000 (leave empty to clear)',
+      budgetExceededPrefix: 'Over limit by',
+      topCategoriesTitle: 'Top spending categories',
       monthlyChartTitle: 'Monthly income vs expense',
       monthlyChartEmpty: 'Add transactions to see your monthly overview chart.',
       income: 'Income',
@@ -849,11 +910,14 @@ export const translations: Record<Language, Dictionary> = {
       todaySectionTitle: "Today's entry",
       editingDatePrefix: 'Editing entry for',
       moodLabel: 'How is your mood?',
+      moodHeatmapTitle: 'Monthly mood map',
       entryLabel: 'Thoughts & reflections',
       entryHint: 'Write freely about your day...',
       saveEntry: 'Save entry',
       updateEntry: 'Update entry',
       entriesTitle: 'Past entries',
+      filterAll: 'All',
+      filterEmpty: 'No entries with this mood.',
       todayBadge: 'Today',
       editEntryAria: 'Edit entry',
       deleteEntryAria: 'Delete entry',
@@ -877,6 +941,8 @@ export const translations: Record<Language, Dictionary> = {
       formTitle: "This week's review",
       editingWeekPrefix: 'Editing week of',
       autoFillButton: 'Auto-fill',
+      copyButton: 'Copy Markdown',
+      copiedNotice: 'Copied',
       movedLabel: 'What moved forward?',
       stalledLabel: 'What stalled?',
       nextLabel: 'First priority next week',

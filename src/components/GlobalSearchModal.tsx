@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { useDashboard } from '../context/DashboardContext';
-import type { ScreenId } from '../types';
-import { searchDashboard } from '../utils/metrics';
+import type { NavigationTarget } from '../types';
+import { searchDashboard, type SearchResultItem } from '../utils/metrics';
 
 interface GlobalSearchModalProps {
   open: boolean;
   onClose: () => void;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (target: NavigationTarget) => void;
 }
 
 export function GlobalSearchModal({
@@ -49,8 +49,13 @@ export function GlobalSearchModal({
     return null;
   }
 
-  const handleSelect = (screen: ScreenId) => {
-    onNavigate(screen);
+  const handleSelect = (item: SearchResultItem) => {
+    onNavigate({
+      screen: item.screen,
+      listKind: item.listKind,
+      reviewWeekStart: item.reviewWeekStart,
+      journalDate: item.journalDate,
+    });
     onClose();
   };
 
@@ -110,7 +115,7 @@ export function GlobalSearchModal({
                         <li key={`${group.key}-${item.id}`}>
                           <button
                             type="button"
-                            onClick={() => handleSelect(item.screen)}
+                            onClick={() => handleSelect(item)}
                             className="flex w-full items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-start transition hover:border-emerald-500/40 dark:border-[#1e2836] dark:bg-[#171f2b] dark:hover:border-emerald-500/40"
                           >
                             <div className="min-w-0 flex-1">

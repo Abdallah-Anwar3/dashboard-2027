@@ -1,21 +1,40 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Layout } from './components/Layout';
 import { SyncConflictModal } from './components/SyncConflictModal';
 import { DashboardProvider, useDashboard } from './context/DashboardContext';
 import { AuthScreen } from './screens/AuthScreen';
-import { HabitsScreen } from './screens/HabitsScreen';
-import { JournalScreen } from './screens/JournalScreen';
-import { ListsScreen } from './screens/ListsScreen';
-import { MoneyScreen } from './screens/MoneyScreen';
-import { ReviewScreen } from './screens/ReviewScreen';
-import { SettingsScreen } from './screens/SettingsScreen';
 import { TodayScreen } from './screens/TodayScreen';
-import { YearScreen } from './screens/YearScreen';
-import type { ScreenId } from './types';
+import type { NavigationTarget, ScreenId } from './types';
+
+const YearScreen = lazy(() =>
+  import('./screens/YearScreen').then((m) => ({ default: m.YearScreen }))
+);
+const HabitsScreen = lazy(() =>
+  import('./screens/HabitsScreen').then((m) => ({ default: m.HabitsScreen }))
+);
+const MoneyScreen = lazy(() =>
+  import('./screens/MoneyScreen').then((m) => ({ default: m.MoneyScreen }))
+);
+const JournalScreen = lazy(() =>
+  import('./screens/JournalScreen').then((m) => ({ default: m.JournalScreen }))
+);
+const ReviewScreen = lazy(() =>
+  import('./screens/ReviewScreen').then((m) => ({ default: m.ReviewScreen }))
+);
+const ListsScreen = lazy(() =>
+  import('./screens/ListsScreen').then((m) => ({ default: m.ListsScreen }))
+);
+const SettingsScreen = lazy(() =>
+  import('./screens/SettingsScreen').then((m) => ({
+    default: m.SettingsScreen,
+  }))
+);
 
 function DashboardRouter() {
   const { user, authLoading, t } = useDashboard();
-  const [activeScreen, setActiveScreen] = useState<ScreenId>('today');
+  const [navTarget, setNavTarget] = useState<NavigationTarget>({
+    screen: 'today',
+  });
 
   if (authLoading) {
     return (
@@ -29,10 +48,14 @@ function DashboardRouter() {
     return <AuthScreen />;
   }
 
+  const handleScreenNavigate = (screen: ScreenId) => {
+    setNavTarget({ screen });
+  };
+
   const renderScreen = () => {
-    switch (activeScreen) {
+    switch (navTarget.screen) {
       case 'today':
-        return <TodayScreen onNavigate={setActiveScreen} />;
+        return <TodayScreen onNavigate={handleScreenNavigate} />;
       case 'year2027':
         return <YearScreen />;
       case 'habits':
@@ -40,11 +63,11 @@ function DashboardRouter() {
       case 'money':
         return <MoneyScreen />;
       case 'journal':
-        return <JournalScreen />;
+        return <JournalScreen initialDate={navTarget.journalDate} />;
       case 'review':
-        return <ReviewScreen />;
+        return <ReviewScreen initialWeekStart={navTarget.reviewWeekStart} />;
       case 'lists':
-        return <ListsScreen />;
+        return <ListsScreen initialTab={navTarget.listKind} />;
       case 'settings':
         return <SettingsScreen />;
     }
@@ -52,8 +75,16 @@ function DashboardRouter() {
 
   return (
     <>
-      <Layout activeScreen={activeScreen} onNavigate={setActiveScreen}>
-        {renderScreen()}
+      <Layout activeScreen={navTarget.screen} onNavigate={setNavTarget}>
+        <Suspense
+          fallback={
+            <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+              {t.auth.loading}
+            </div>
+          }
+        >
+          {renderScreen()}
+        </Suspense>
       </Layout>
       <SyncConflictModal />
     </>

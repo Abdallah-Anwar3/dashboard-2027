@@ -72,10 +72,12 @@ interface DashboardContextValue {
   updateGoal: (goal: Goal) => void;
   deleteGoal: (id: string) => void;
   addHabit: (habit: Omit<Habit, 'id'>) => void;
+  updateHabit: (habit: Habit) => void;
   archiveHabit: (id: string) => void;
   restoreHabit: (id: string) => void;
   toggleHabitLog: (habitId: string, date: string) => void;
   addTask: (task: Omit<Task, 'id'>) => void;
+  updateTask: (task: Task) => void;
   toggleTask: (id: string) => void;
   deleteTask: (id: string) => void;
   addTransaction: (tx: Omit<Transaction, 'id'>) => void;
@@ -522,6 +524,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ...prev,
           habits: [...prev.habits, { ...habit, id: createId() }],
         })),
+      updateHabit: (habit) =>
+        setData((prev) => ({
+          ...prev,
+          habits: prev.habits.map((item) =>
+            item.id === habit.id ? habit : item
+          ),
+        })),
       archiveHabit: (id) =>
         setData((prev) => ({
           ...prev,
@@ -559,6 +568,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         setData((prev) => ({
           ...prev,
           tasks: [{ ...task, id: createId() }, ...prev.tasks],
+        })),
+      updateTask: (task) =>
+        setData((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((item) => (item.id === task.id ? task : item)),
         })),
       toggleTask: (id) =>
         setData((prev) => {
@@ -683,10 +697,19 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           },
         })),
       updateSettings: (patch) =>
-        setData((prev) => ({
-          ...prev,
-          settings: { ...prev.settings, ...patch },
-        })),
+        setData((prev) => {
+          const nextSettings = { ...prev.settings, ...patch };
+          if (
+            'monthlyBudget' in patch &&
+            (patch.monthlyBudget === undefined || patch.monthlyBudget <= 0)
+          ) {
+            delete nextSettings.monthlyBudget;
+          }
+          return {
+            ...prev,
+            settings: nextSettings,
+          };
+        }),
       importData: (raw) => {
         const validated = validateDashboardData(raw);
         if (!validated) {
