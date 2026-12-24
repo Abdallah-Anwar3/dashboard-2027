@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import dayjs from 'dayjs';
 import {
   Check,
   CheckSquare,
   ClipboardCheck,
   ListChecks,
+  Moon,
   Plus,
   Sparkles,
   Target,
@@ -22,15 +24,19 @@ import {
 import type { MoodScore, ScreenId } from '../types';
 import {
   computeCommitments,
+  computeDailyHabitCounts,
   computeDayCompletionPercent,
   computeGoalPercent,
+  extractDayCloseLine,
   formatLongDate,
   formatShortDate,
+  getFirstOpenTaskForDate,
   getReviewWeekRange,
   getTasksDueToday,
   isFriday,
   isTaskDone,
   todayKey,
+  upsertDayCloseLine,
   type CommitmentItem,
 } from '../utils/metrics';
 
@@ -87,9 +93,15 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
   );
   const [justSaved, setJustSaved] = useState(false);
 
+  const [dayCloseText, setDayCloseText] = useState(() =>
+    extractDayCloseLine(existingTodayJournal?.text ?? '')
+  );
+  const [dayCloseSaved, setDayCloseSaved] = useState(false);
+
   useEffect(() => {
     setJournalText(existingTodayJournal?.text ?? '');
     setJournalMood(existingTodayJournal?.mood ?? 4);
+    setDayCloseText(extractDayCloseLine(existingTodayJournal?.text ?? ''));
   }, [existingTodayJournal]);
 
   const commitments = useMemo(
@@ -130,6 +142,21 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     [today, data.habits, data.habitLogs]
   );
 
+  const dailyHabitCounts = useMemo(
+    () => computeDailyHabitCounts(today, data.habits, data.habitLogs),
+    [today, data.habits, data.habitLogs]
+  );
+
+  const tasksCompletedToday = useMemo(
+    () => data.tasks.filter((task) => task.lastDoneDate === today).length,
+    [data.tasks, today]
+  );
+
+  const tomorrowFirstTask = useMemo(() => {
+    const tomorrow = dayjs(today).add(1, 'day').format('YYYY-MM-DD');
+    return getFirstOpenTaskForDate(data.tasks, tomorrow);
+  }, [data.tasks, today]);
+
   const handleSaveJournal = (event: FormEvent) => {
     event.preventDefault();
     if (!journalText.trim()) {
@@ -142,6 +169,24 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     });
     setJustSaved(true);
     window.setTimeout(() => setJustSaved(false), 2000);
+  };
+
+  const handleSaveDayClose = (event: FormEvent) => {
+    event.preventDefault();
+    if (!dayCloseText.trim()) {
+      return;
+    }
+    const nextText = upsertDayCloseLine(
+      existingTodayJournal?.text ?? '',
+      dayCloseText
+    );
+    upsertJournalEntry({
+      date: today,
+      mood: existingTodayJournal?.mood ?? journalMood,
+      text: nextText,
+    });
+    setDayCloseSaved(true);
+    window.setTimeout(() => setDayCloseSaved(false), 2000);
   };
 
   return (
@@ -514,6 +559,79 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
             >
               {t.today.saveJournal}
             </button>
+          </div>
+        </form>
+      </Card>
+
+      <Card>
+        <form onSubmit={handleSaveDayClose} className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Moon className="h-4 w-4 text-emerald-500" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t.today.dayCloseTitle}
+              </h2>
+            </div>
+            {dayCloseSaved ? (
+              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                {t.today.dayCloseSaved}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t.today.dayCloseHabitsLabel}
+              </p>
+              <p className="tabular-nums mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">
+                {dailyHabitCounts.completed} / {dailyHabitCounts.total}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t.today.dayCloseTasksLabel}
+              </p>
+              <p className="tabular-nums mt-1 text-lg font-semibold text-slate-900 dark:text-slate-100">
+                {tasksCompletedToday}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t.today.dayCloseTomorrowLabel}
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">
+              {tomorrowFirstTask
+                ? tomorrowFirstTask.title
+                : t.today.dayCloseNoTomorrowTask}
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="day-close-input"
+              className="block text-xs font-medium text-slate-600 dark:text-slate-300"
+            >
+              {t.today.dayCloseInputLabel}
+            </label>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                id="day-close-input"
+                type="text"
+                value={dayCloseText}
+                onChange={(e) => setDayCloseText(e.target.value)}
+                placeholder={t.today.dayCloseInputHint}
+                className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-[#253244] dark:bg-[#171f2b] dark:text-slate-100"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-600"
+              >
+                {t.today.dayCloseSave}
+              </button>
+            </div>
           </div>
         </form>
       </Card>

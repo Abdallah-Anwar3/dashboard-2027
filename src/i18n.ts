@@ -67,6 +67,29 @@ export interface Dictionary {
     commitmentsDayUnit: string;
     commitmentsTaskBadge: string;
     commitmentsGoalBadge: string;
+    dayCloseTitle: string;
+    dayCloseHabitsLabel: string;
+    dayCloseTasksLabel: string;
+    dayCloseInputLabel: string;
+    dayCloseInputHint: string;
+    dayCloseTomorrowLabel: string;
+    dayCloseNoTomorrowTask: string;
+    dayCloseSave: string;
+    dayCloseSaved: string;
+  };
+  search: {
+    buttonLabel: string;
+    modalTitle: string;
+    placeholder: string;
+    noResults: string;
+    groups: {
+      tasks: string;
+      goals: string;
+      journal: string;
+      transactions: string;
+      listItems: string;
+      reviews: string;
+    };
   };
   year2027: {
     title: string;
@@ -342,6 +365,30 @@ export const translations: Record<Language, Dictionary> = {
       commitmentsDayUnit: 'يوم',
       commitmentsTaskBadge: 'مهمة',
       commitmentsGoalBadge: 'هدف',
+      dayCloseTitle: 'قفل اليوم',
+      dayCloseHabitsLabel: 'عادات اليوم',
+      dayCloseTasksLabel: 'مهام خلصت النهاردة',
+      dayCloseInputLabel: 'إيه اللي اتعمل النهاردة',
+      dayCloseInputHint: 'اكتب ملخص سريع لإنجاز اليوم...',
+      dayCloseTomorrowLabel: 'أول مهمة لبكرة',
+      dayCloseNoTomorrowTask: 'لا توجد مهام مفتوحة لبكرة',
+      dayCloseSave: 'حفظ قفل اليوم',
+      dayCloseSaved: 'تم الحفظ',
+    },
+    search: {
+      buttonLabel: 'بحث',
+      modalTitle: 'بحث شامل',
+      placeholder:
+        'ابحث في المهام، الأهداف، اليوميات، المعاملات، القوائم، المراجعات...',
+      noResults: 'لا توجد نتائج مطابقة.',
+      groups: {
+        tasks: 'المهام',
+        goals: 'الأهداف',
+        journal: 'اليوميات',
+        transactions: 'المعاملات',
+        listItems: 'القوائم',
+        reviews: 'المراجعات',
+      },
     },
     year2027: {
       title: 'أهداف 2027',
@@ -656,6 +703,30 @@ export const translations: Record<Language, Dictionary> = {
       commitmentsDayUnit: 'd',
       commitmentsTaskBadge: 'Task',
       commitmentsGoalBadge: 'Goal',
+      dayCloseTitle: 'Close the day',
+      dayCloseHabitsLabel: 'Daily habits',
+      dayCloseTasksLabel: 'Tasks done today',
+      dayCloseInputLabel: 'What got done today',
+      dayCloseInputHint: 'Write a quick summary of what got done...',
+      dayCloseTomorrowLabel: 'First task for tomorrow',
+      dayCloseNoTomorrowTask: 'No open tasks for tomorrow',
+      dayCloseSave: 'Save day close',
+      dayCloseSaved: 'Saved',
+    },
+    search: {
+      buttonLabel: 'Search',
+      modalTitle: 'Search',
+      placeholder:
+        'Search tasks, goals, journal, transactions, lists, reviews...',
+      noResults: 'No matching results.',
+      groups: {
+        tasks: 'Tasks',
+        goals: 'Goals',
+        journal: 'Journal',
+        transactions: 'Transactions',
+        listItems: 'Lists',
+        reviews: 'Reviews',
+      },
     },
     year2027: {
       title: '2027 Goals',

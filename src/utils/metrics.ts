@@ -2,10 +2,12 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/ar';
 import 'dayjs/locale/en';
 import type {
+  DashboardData,
   Goal,
   Habit,
   HabitLog,
   Language,
+  ScreenId,
   Task,
   Transaction,
 } from '../types';
@@ -156,30 +158,42 @@ export function computeHabitStreak(habit: Habit, logs: HabitLog[]): number {
   return streak;
 }
 
-export function computeDayCompletionPercent(
+export function computeDailyHabitCounts(
   dateStr: string,
   habits: Habit[],
   logs: HabitLog[]
-): number {
+): { completed: number; total: number } {
   // Only daily-cadence habits apply to a single day's completion percentage; weekly habits are excluded.
   const applicableHabits = habits.filter((h) => h.cadence === 'daily');
   if (applicableHabits.length === 0) {
-    return 0;
+    return { completed: 0, total: 0 };
   }
   const habitIds = new Set(applicableHabits.map((h) => h.id));
-  const completedCount = new Set(
+  const completed = new Set(
     logs
       .filter((log) => log.date === dateStr && habitIds.has(log.habitId))
       .map((log) => log.habitId)
   ).size;
 
-  return Math.round((completedCount / applicableHabits.length) * 100);
+  return { completed, total: applicableHabits.length };
+}
+
+export function computeDayCompletionPercent(
+  dateStr: string,
+  habits: Habit[],
+  logs: HabitLog[]
+): number {
+  const { completed, total } = computeDailyHabitCounts(dateStr, habits, logs);
+  if (total === 0) {
+    return 0;
+  }
+  return Math.round((completed / total) * 100);
 }
 
 export function getTasksDueToday(tasks: Task[], todayStr: string): Task[] {
   const due = tasks.filter((task) => {
     if (task.recurrence !== 'once') {
-      return !isTaskDone(task, todayStr);
+      return true;
     }
     if (!task.dueDate) {
       return true;
@@ -477,6 +491,173 @@ export function computeReviewAutoFill(
   const next = openNextWeekTasks.map((task) => task.title).join('\n');
 
   return { moved, stalled, next };
+}
+
+export const DAY_CLOSE_MARKER = 'قفل اليوم:';
+
+export function extractDayCloseLine(journalText: string): string {
+  const lines = journalText.split('\n');
+  const match = lines.find((line) => line.startsWith(DAY_CLOSE_MARKER));
+  if (!match) {
+    return '';
+  }
+  return match.slice(DAY_CLOSE_MARKER.length).trim();
+}
+
+export function upsertDayCloseLine(
+  existingText: string,
+  closeText: string
+): string {
+  const trimmedClose = closeText.trim();
+  if (!trimmedClose) {
+    return existingText;
+  }
+  const formattedLine = `${DAY_CLOSE_MARKER} ${trimmedClose}`;
+  if (!existingText.trim()) {
+    return formattedLine;
+  }
+
+  const lines = existingText.split('\n');
+  const existingIndex = lines.findIndex((line) =>
+    line.startsWith(DAY_CLOSE_MARKER)
+  );
+  if (existingIndex !== -1) {
+    lines[existingIndex] = formattedLine;
+    return lines.join('\n');
+  }
+
+  return `${existingText.trimEnd()}\n${formattedLine}`;
+}
+
+export function getFirstOpenTaskForDate(
+  tasks: Task[],
+  dateStr: string
+): Task | null {
+  const due = getTasksDueToday(tasks, dateStr);
+  return due.find((task) => !isTaskDone(task, dateStr)) ?? null;
+}
+
+export type SearchGroupKey =
+  | 'tasks'
+  | 'goals'
+  | 'journal'
+  | 'transactions'
+  | 'listItems'
+  | 'reviews';
+
+export interface SearchResultItem {
+  id: string;
+  title: string;
+  subtitle?: string;
+  meta?: string;
+  screen: ScreenId;
+}
+
+export interface SearchResultGroup {
+  key: SearchGroupKey;
+  items: SearchResultItem[];
+}
+
+export function searchDashboard(
+  data: DashboardData,
+  query: string
+): SearchResultGroup[] {
+  const q = query.trim().toLowerCase();
+  if (!q) {
+    return [];
+  }
+
+  const lang = data.settings.lang;
+  const matches = (value: string | undefined): boolean =>
+    Boolean(value && value.toLowerCase().includes(q));
+
+  const groups: SearchResultGroup[] = [];
+
+  const taskItems: SearchResultItem[] = data.tasks
+    .filter((task) => matches(task.title))
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      meta: task.dueDate ? formatShortDate(task.dueDate, lang) : undefined,
+      screen: 'today',
+    }));
+  if (taskItems.length > 0) {
+    groups.push({ key: 'tasks', items: taskItems });
+  }
+
+  const goalItems: SearchResultItem[] = data.goals
+    .filter((goal) => matches(goal.title) || matches(goal.nextStep))
+    .map((goal) => ({
+      id: goal.id,
+      title: goal.title,
+      subtitle: goal.nextStep,
+      meta: `${computeGoalPercent(goal)}%`,
+      screen: 'year2027',
+    }));
+  if (goalItems.length > 0) {
+    groups.push({ key: 'goals', items: goalItems });
+  }
+
+  const journalItems: SearchResultItem[] = data.journal
+    .filter((entry) => matches(entry.text))
+    .map((entry) => ({
+      id: entry.date,
+      title: entry.text,
+      meta: formatShortDate(entry.date, lang),
+      screen: 'journal',
+    }));
+  if (journalItems.length > 0) {
+    groups.push({ key: 'journal', items: journalItems });
+  }
+
+  const transactionItems: SearchResultItem[] = data.transactions
+    .filter((tx) => matches(tx.note) || matches(tx.category))
+    .map((tx) => ({
+      id: tx.id,
+      title: tx.category,
+      subtitle: tx.note,
+      meta: `${tx.type === 'income' ? '+' : '-'}${formatAmount(tx.amount, lang)} · ${formatShortDate(tx.date, lang)}`,
+      screen: 'money',
+    }));
+  if (transactionItems.length > 0) {
+    groups.push({ key: 'transactions', items: transactionItems });
+  }
+
+  const listItems: SearchResultItem[] = data.listItems
+    .filter((item) => matches(item.title))
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.note,
+      screen: 'lists',
+    }));
+  if (listItems.length > 0) {
+    groups.push({ key: 'listItems', items: listItems });
+  }
+
+  const reviewItems: SearchResultItem[] = data.reviews
+    .filter(
+      (review) =>
+        matches(review.moved) ||
+        matches(review.stalled) ||
+        matches(review.next)
+    )
+    .map((review) => {
+      const snippet = [review.moved, review.stalled, review.next].find((part) =>
+        matches(part)
+      );
+      return {
+        id: review.weekStart,
+        title: formatShortDate(review.weekStart, lang),
+        subtitle: snippet,
+        screen: 'review',
+      };
+    });
+  if (reviewItems.length > 0) {
+    groups.push({ key: 'reviews', items: reviewItems });
+  }
+
+  return groups;
 }
 
 export function formatAmount(amount: number, lang: Language): string {
