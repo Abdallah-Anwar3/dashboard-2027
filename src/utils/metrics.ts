@@ -367,12 +367,20 @@ export function computeMonthlySaved(
   return saved;
 }
 
-export function computeTotalSaved(transactions: Transaction[]): number {
+export function computeTotalSaved(
+  transactions: Transaction[],
+  year?: number
+): number {
+  const yearPrefix = year !== undefined ? String(year) : null;
   let total = 0;
   for (const tx of transactions) {
-    if (tx.type === 'saving') {
-      total += tx.amount;
+    if (tx.type !== 'saving') {
+      continue;
     }
+    if (yearPrefix !== null && tx.date.slice(0, 4) !== yearPrefix) {
+      continue;
+    }
+    total += tx.amount;
   }
   return total;
 }
@@ -401,7 +409,7 @@ export function computeSavingsGoalProgress(
     return null;
   }
 
-  const totalSaved = computeTotalSaved(transactions);
+  const totalSaved = computeTotalSaved(transactions, goal.year);
   const monthlyTarget = goal.target / 12;
   const remaining = Math.max(0, goal.target - totalSaved);
   const percent = Math.round((totalSaved / goal.target) * 100);
@@ -498,6 +506,8 @@ export interface WeeklyReviewSummary {
   habitsPercent: number;
   tasksDone: number;
   movedGoals: Goal[];
+  expenses: number;
+  saved: number;
 }
 
 export function computeWeeklyReviewSummary(
@@ -506,7 +516,8 @@ export function computeWeeklyReviewSummary(
   tasks: Task[],
   goals: Goal[],
   weekStart: string,
-  weekEnd: string
+  weekEnd: string,
+  transactions: Transaction[] = []
 ): WeeklyReviewSummary {
   let habitsCompleted = 0;
   let habitsPossible = 0;
@@ -554,12 +565,27 @@ export function computeWeeklyReviewSummary(
       (goal.lastProgressDate as string) <= weekEnd
   );
 
+  let expenses = 0;
+  let saved = 0;
+  for (const tx of transactions) {
+    if (tx.date < weekStart || tx.date > weekEnd) {
+      continue;
+    }
+    if (tx.type === 'expense') {
+      expenses += tx.amount;
+    } else if (tx.type === 'saving') {
+      saved += tx.amount;
+    }
+  }
+
   return {
     habitsCompleted,
     habitsPossible,
     habitsPercent,
     tasksDone,
     movedGoals,
+    expenses,
+    saved,
   };
 }
 
@@ -1154,6 +1180,8 @@ export interface ReviewMarkdownLabels {
   habitsMetric: string;
   tasksMetric: string;
   movedGoals: string;
+  expensesMetric: string;
+  savedMetric: string;
   moved: string;
   stalled: string;
   next: string;
@@ -1181,6 +1209,8 @@ export function formatReviewMarkdown(
     `- **${labels.habitsMetric}:** ${summary.habitsCompleted}/${summary.habitsPossible} (${summary.habitsPercent}%)`,
     `- **${labels.tasksMetric}:** ${summary.tasksDone}`,
     `- **${labels.movedGoals}:** ${movedGoalsList}`,
+    `- **${labels.expensesMetric}:** ${formatAmount(summary.expenses, lang)}`,
+    `- **${labels.savedMetric}:** ${formatAmount(summary.saved, lang)}`,
     '',
     `## ${labels.moved}`,
     review.moved.trim() || labels.emptyDash,
@@ -1191,6 +1221,105 @@ export function formatReviewMarkdown(
     `## ${labels.next}`,
     review.next.trim() || labels.emptyDash,
   ].join('\n');
+}
+
+export type HabitLogAction = 'log' | 'unlog' | 'toggle';
+
+export function applyHabitLog(
+  habits: Habit[],
+  habitLogs: HabitLog[],
+  goals: Goal[],
+  habitId: string,
+  date: string,
+  action: HabitLogAction = 'toggle',
+  nowIso?: string
+): {
+  habitLogs: HabitLog[];
+  goals: Goal[];
+  added: boolean;
+  removed: boolean;
+} {
+  const exists = habitLogs.some(
+    (log) => log.habitId === habitId && log.date === date
+  );
+
+  const shouldAdd = action === 'log' ? !exists : action === 'toggle' && !exists;
+  const shouldRemove =
+    action === 'unlog' ? exists : action === 'toggle' && exists;
+
+  if (!shouldAdd && !shouldRemove) {
+    return { habitLogs, goals, added: false, removed: false };
+  }
+
+  const nextLogs = shouldAdd
+    ? [...habitLogs, { habitId, date }]
+    : habitLogs.filter(
+        (log) => !(log.habitId === habitId && log.date === date)
+      );
+
+  const habit = habits.find((item) => item.id === habitId);
+  const linkedGoalId = habit?.goalId;
+
+  if (!linkedGoalId) {
+    return {
+      habitLogs: nextLogs,
+      goals,
+      added: shouldAdd,
+      removed: shouldRemove,
+    };
+  }
+
+  const linkedHabitIds = new Set(
+    habits.filter((h) => h.goalId === linkedGoalId).map((h) => h.id)
+  );
+
+  const nextGoals = goals.map((goal) => {
+    if (goal.id !== linkedGoalId) {
+      return goal;
+    }
+
+    if (shouldAdd) {
+      return {
+        ...goal,
+        current: goal.current + 1,
+        lastProgressDate: date,
+        ...(nowIso ? { updatedAt: nowIso } : {}),
+      };
+    }
+
+    const nextCurrent = Math.max(0, goal.current - 1);
+    const updated: Goal = {
+      ...goal,
+      current: nextCurrent,
+      ...(nowIso ? { updatedAt: nowIso } : {}),
+    };
+
+    if (goal.lastProgressDate === date) {
+      let latestRemainingDate: string | undefined;
+      for (const log of nextLogs) {
+        if (
+          linkedHabitIds.has(log.habitId) &&
+          (!latestRemainingDate || log.date > latestRemainingDate)
+        ) {
+          latestRemainingDate = log.date;
+        }
+      }
+      if (latestRemainingDate) {
+        updated.lastProgressDate = latestRemainingDate;
+      } else {
+        delete updated.lastProgressDate;
+      }
+    }
+
+    return updated;
+  });
+
+  return {
+    habitLogs: nextLogs,
+    goals: nextGoals,
+    added: shouldAdd,
+    removed: shouldRemove,
+  };
 }
 
 export interface BudgetCategorySpendingItem {

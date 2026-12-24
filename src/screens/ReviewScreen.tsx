@@ -16,6 +16,7 @@ import {
   computeGoalPercent,
   computeReviewAutoFill,
   computeWeeklyReviewSummary,
+  formatAmount,
   formatReviewMarkdown,
   formatShortDate,
   getReviewWeekRange,
@@ -81,7 +82,8 @@ export function ReviewScreen({ initialWeekStart }: ReviewScreenProps) {
         data.tasks,
         data.goals,
         activeRange.weekStart,
-        activeRange.weekEnd
+        activeRange.weekEnd,
+        data.transactions
       ),
     [
       data.habits,
@@ -90,6 +92,7 @@ export function ReviewScreen({ initialWeekStart }: ReviewScreenProps) {
       data.goals,
       activeRange.weekStart,
       activeRange.weekEnd,
+      data.transactions,
     ]
   );
 
@@ -124,7 +127,8 @@ export function ReviewScreen({ initialWeekStart }: ReviewScreenProps) {
             data.tasks,
             data.goals,
             review.weekStart,
-            weekEnd
+            weekEnd,
+            data.transactions
           );
     const markdown = formatReviewMarkdown(
       review,
@@ -136,6 +140,8 @@ export function ReviewScreen({ initialWeekStart }: ReviewScreenProps) {
         habitsMetric: t.review.habitsMetricLabel,
         tasksMetric: t.review.tasksMetricLabel,
         movedGoals: t.review.movedGoalsLabel,
+        expensesMetric: t.review.expensesMetricLabel,
+        savedMetric: t.review.savedMetricLabel,
         moved: t.review.movedLabel,
         stalled: t.review.stalledLabel,
         next: t.review.nextLabel,
@@ -192,13 +198,13 @@ export function ReviewScreen({ initialWeekStart }: ReviewScreenProps) {
         </h1>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <Card className="col-span-2 sm:col-span-1">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {t.review.habitsMetricLabel}
           </p>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <p className="tabular-nums text-3xl font-bold text-slate-900 dark:text-slate-100">
+            <p className="tabular-nums text-2xl font-bold text-slate-900 dark:text-slate-100 sm:text-3xl">
               {summary.habitsCompleted} / {summary.habitsPossible}
             </p>
             <span className="tabular-nums rounded-lg bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
@@ -212,7 +218,7 @@ export function ReviewScreen({ initialWeekStart }: ReviewScreenProps) {
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {t.review.tasksMetricLabel}
           </p>
-          <p className="tabular-nums mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">
+          <p className="tabular-nums mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100 sm:text-3xl">
             {summary.tasksDone}
           </p>
         </Card>
@@ -221,8 +227,26 @@ export function ReviewScreen({ initialWeekStart }: ReviewScreenProps) {
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {t.review.movedGoalsLabel}
           </p>
-          <p className="tabular-nums mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">
+          <p className="tabular-nums mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100 sm:text-3xl">
             {summary.movedGoals.length}
+          </p>
+        </Card>
+
+        <Card>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {t.review.expensesMetricLabel}
+          </p>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-rose-500 dark:text-rose-400 sm:text-3xl">
+            {formatAmount(summary.expenses, lang)}
+          </p>
+        </Card>
+
+        <Card>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {t.review.savedMetricLabel}
+          </p>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-sky-600 dark:text-sky-400 sm:text-3xl">
+            {formatAmount(summary.saved, lang)}
           </p>
         </Card>
       </div>

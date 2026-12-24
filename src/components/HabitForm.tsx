@@ -18,7 +18,7 @@ interface HabitFormProps {
 }
 
 export function HabitForm({ initial, onSubmit, onCancel }: HabitFormProps) {
-  const { t } = useDashboard();
+  const { data, t } = useDashboard();
   const [name, setName] = useState(initial?.name ?? '');
   const [color, setColor] = useState(initial?.color ?? HABIT_COLORS[0]);
   const [cadence, setCadence] = useState<HabitCadence>(
@@ -27,6 +27,7 @@ export function HabitForm({ initial, onSubmit, onCancel }: HabitFormProps) {
   const [targetPerWeek, setTargetPerWeek] = useState(
     String(initial?.targetPerWeek ?? 3)
   );
+  const [goalId, setGoalId] = useState(initial?.goalId ?? '');
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -42,6 +43,7 @@ export function HabitForm({ initial, onSubmit, onCancel }: HabitFormProps) {
       color,
       cadence,
       ...(cadence === 'weekly' ? { targetPerWeek: parsedTarget } : {}),
+      ...(goalId ? { goalId } : {}),
     });
   };
 
@@ -106,6 +108,28 @@ export function HabitForm({ initial, onSubmit, onCancel }: HabitFormProps) {
           />
         </div>
       ) : null}
+
+      <div>
+        <label
+          htmlFor="habit-goal-select"
+          className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+        >
+          {t.habits.goalLabel} ({t.common.optional})
+        </label>
+        <select
+          id="habit-goal-select"
+          value={goalId}
+          onChange={(e) => setGoalId(e.target.value)}
+          className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-[#253244] dark:bg-[#171f2b] dark:text-slate-100"
+        >
+          <option value="">{t.habits.noGoal}</option>
+          {data.goals.map((goal) => (
+            <option key={goal.id} value={goal.id}>
+              {goal.title}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <div>
         <label className="mb-2 block text-xs font-medium text-slate-600 dark:text-slate-300">

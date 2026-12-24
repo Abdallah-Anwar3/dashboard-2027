@@ -300,8 +300,12 @@ export function MoneyScreen() {
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="font-semibold text-slate-800 dark:text-slate-100">
-                  {t.money.savingsYearlyTargetLabel} ({savingsGoalProgress.year}
-                  ):{' '}
+                  {t.money.savingsGoalYearSavedLabel} {savingsGoalProgress.year}
+                  :{' '}
+                  <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {formatAmount(savingsGoalProgress.totalSaved, lang)}
+                  </span>{' '}
+                  /{' '}
                   <span className="tabular-nums">
                     {formatAmount(savingsGoalProgress.target, lang)}
                   </span>

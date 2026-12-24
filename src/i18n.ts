@@ -186,6 +186,8 @@ export interface Dictionary {
     cadenceWeekly: string;
     targetPerWeekLabel: string;
     perWeekShort: string;
+    goalLabel: string;
+    noGoal: string;
     habitColumn: string;
     streakColumn: string;
     dayCompletionRow: string;
@@ -217,6 +219,7 @@ export interface Dictionary {
     savingsCardTitle: string;
     savingsMonthLabel: string;
     savingsTotalLabel: string;
+    savingsGoalYearSavedLabel: string;
     savingsGoalSetButton: string;
     savingsGoalEditButton: string;
     savingsGoalEmptyTitle: string;
@@ -307,6 +310,8 @@ export interface Dictionary {
     habitsMetricLabel: string;
     tasksMetricLabel: string;
     movedGoalsLabel: string;
+    expensesMetricLabel: string;
+    savedMetricLabel: string;
     noMovedGoals: string;
     formTitle: string;
     editingWeekPrefix: string;
@@ -604,6 +609,8 @@ export const translations: Record<Language, Dictionary> = {
       cadenceWeekly: 'أسبوعية',
       targetPerWeekLabel: 'عدد المرات في الأسبوع',
       perWeekShort: 'مرات/أسبوع',
+      goalLabel: 'الهدف',
+      noGoal: 'بدون هدف',
       habitColumn: 'العادة',
       streakColumn: 'السلسلة',
       dayCompletionRow: 'نسبة الإنجاز',
@@ -634,7 +641,8 @@ export const translations: Record<Language, Dictionary> = {
       thisMonthBalance: 'الصافي',
       savingsCardTitle: 'التحويش',
       savingsMonthLabel: 'الشهر ده حوّشت',
-      savingsTotalLabel: 'إجمالي اللي اتحوّش',
+      savingsTotalLabel: 'إجمالي اللي اتحوّش (الكل)',
+      savingsGoalYearSavedLabel: 'المحوّش في',
       savingsGoalSetButton: 'تحديد هدف التحويش',
       savingsGoalEditButton: 'تعديل الهدف',
       savingsGoalEmptyTitle: 'لم تحدد هدف التحويش السنوي بعد',
@@ -732,6 +740,8 @@ export const translations: Record<Language, Dictionary> = {
       habitsMetricLabel: 'العادات المكتملة',
       tasksMetricLabel: 'المهام المنجزة',
       movedGoalsLabel: 'الأهداف اللي اتحركت',
+      expensesMetricLabel: 'مصاريف الأسبوع',
+      savedMetricLabel: 'تحويش الأسبوع',
       noMovedGoals: 'مفيش أهداف اتحركت الأسبوع ده لسه.',
       formTitle: 'مراجعة هذا الأسبوع',
       editingWeekPrefix: 'تعديل مراجعة أسبوع',
@@ -1062,6 +1072,8 @@ export const translations: Record<Language, Dictionary> = {
       cadenceWeekly: 'Weekly',
       targetPerWeekLabel: 'Times per week',
       perWeekShort: '/wk',
+      goalLabel: 'Goal',
+      noGoal: 'No goal',
       habitColumn: 'Habit',
       streakColumn: 'Streak',
       dayCompletionRow: 'Completion',
@@ -1092,7 +1104,8 @@ export const translations: Record<Language, Dictionary> = {
       thisMonthBalance: 'Net',
       savingsCardTitle: 'Savings',
       savingsMonthLabel: 'Saved this month',
-      savingsTotalLabel: 'Total saved',
+      savingsTotalLabel: 'Total saved (all-time)',
+      savingsGoalYearSavedLabel: 'Saved in',
       savingsGoalSetButton: 'Set savings goal',
       savingsGoalEditButton: 'Edit goal',
       savingsGoalEmptyTitle: 'No yearly savings goal set yet',
@@ -1190,6 +1203,8 @@ export const translations: Record<Language, Dictionary> = {
       habitsMetricLabel: 'Habits completed',
       tasksMetricLabel: 'Tasks done',
       movedGoalsLabel: 'Goals that moved',
+      expensesMetricLabel: 'Week expenses',
+      savedMetricLabel: 'Week saved',
       noMovedGoals: 'No goals moved yet this week.',
       formTitle: "This week's review",
       editingWeekPrefix: 'Editing week of',

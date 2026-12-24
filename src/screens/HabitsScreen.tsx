@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Target,
 } from 'lucide-react';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
@@ -82,6 +83,11 @@ export function HabitsScreen() {
   const hasDailyHabits = useMemo(
     () => activeHabits.some((habit) => habit.cadence === 'daily'),
     [activeHabits]
+  );
+
+  const goalMap = useMemo(
+    () => new Map(data.goals.map((goal) => [goal.id, goal])),
+    [data.goals]
   );
 
   const logSet = useMemo(
@@ -253,6 +259,9 @@ export function HabitsScreen() {
                         )
                       : 0;
                   const weeklyGoalMet = weeklyLoggedCount >= weeklyTarget;
+                  const linkedGoal = habit.goalId
+                    ? goalMap.get(habit.goalId)
+                    : undefined;
 
                   return (
                     <tr key={habit.id}>
@@ -279,11 +288,21 @@ export function HabitsScreen() {
                                 </span>
                               ) : null}
                             </div>
-                            <p className="tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
-                              {habit.cadence === 'daily'
-                                ? t.habits.cadenceDaily
-                                : `${t.habits.cadenceWeekly} · ${weeklyTarget} ${t.habits.perWeekShort}`}
-                            </p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                              <span className="tabular-nums">
+                                {habit.cadence === 'daily'
+                                  ? t.habits.cadenceDaily
+                                  : `${t.habits.cadenceWeekly} · ${weeklyTarget} ${t.habits.perWeekShort}`}
+                              </span>
+                              {linkedGoal ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                                  <Target className="h-2.5 w-2.5" />
+                                  <span className="max-w-[130px] truncate">
+                                    {linkedGoal.title}
+                                  </span>
+                                </span>
+                              ) : null}
+                            </div>
                           </div>
                         </div>
                       </td>

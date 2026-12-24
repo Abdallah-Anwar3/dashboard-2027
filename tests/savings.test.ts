@@ -170,3 +170,45 @@ test('empty initial data has no default savingsGoal and legacy docs load unchang
     target: 24000,
   });
 });
+
+test('computeTotalSaved and computeSavingsGoalProgress scope yearly goal to the goal year across multiple years', () => {
+  const transactions: Transaction[] = [
+    { id: 's26-1', date: '2026-06-15', amount: 3000, type: 'saving', category: 'Savings' },
+    { id: 's26-2', date: '2026-11-20', amount: 2000, type: 'saving', category: 'Gold' },
+    { id: 'e26-1', date: '2026-12-01', amount: 1500, type: 'expense', category: 'Rent' },
+    { id: 's27-1', date: '2027-01-10', amount: 1500, type: 'saving', category: 'Savings' },
+    { id: 's27-2', date: '2027-03-05', amount: 1000, type: 'saving', category: 'Savings' },
+    { id: 'i27-1', date: '2027-03-01', amount: 8000, type: 'income', category: 'Salary' },
+  ];
+
+  // Year-scoped totals vs all-time total
+  assert.equal(computeTotalSaved(transactions, 2026), 5000);
+  assert.equal(computeTotalSaved(transactions, 2027), 2500);
+  assert.equal(computeTotalSaved(transactions, 2028), 0);
+  assert.equal(computeTotalSaved(transactions), 7500);
+
+  // 2027 goal must ignore 2026 savings (expected by April = 4000; 2027 saved = 2500 -> behind by 1500)
+  const progress2027 = computeSavingsGoalProgress(
+    transactions,
+    { year: 2027, target: 12000 },
+    '2027-04-15'
+  );
+  assert.ok(progress2027);
+  assert.equal(progress2027.totalSaved, 2500);
+  assert.equal(progress2027.remaining, 9500);
+  assert.equal(progress2027.percent, 21);
+  assert.equal(progress2027.paceDiff, -1500);
+  assert.equal(progress2027.paceStatus, 'behind');
+
+  // 2026 goal counts only 2026 savings (5000 of 10000 = 50%)
+  const progress2026 = computeSavingsGoalProgress(
+    transactions,
+    { year: 2026, target: 10000 },
+    '2026-12-20'
+  );
+  assert.ok(progress2026);
+  assert.equal(progress2026.totalSaved, 5000);
+  assert.equal(progress2026.remaining, 5000);
+  assert.equal(progress2026.percent, 50);
+});
+

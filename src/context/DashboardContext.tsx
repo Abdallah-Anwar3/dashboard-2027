@@ -52,6 +52,7 @@ import {
   type TombstoneKind,
 } from '../utils/merge';
 import {
+  applyHabitLog,
   createId,
   generateMonthlyRecurringTransactions,
   isTaskDone,
@@ -638,6 +639,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             delete next.goalId;
             return next;
           }),
+          habits: prev.habits.map((habit) => {
+            if (habit.goalId !== id) {
+              return habit;
+            }
+            const next = { ...habit, updatedAt: nowIso };
+            delete next.goalId;
+            return next;
+          }),
           settings: withTombstone(prev.settings, 'goal', id, nowIso),
         }));
       },
@@ -689,17 +698,23 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         const nowIso = new Date().toISOString();
         const logKey = `${date}::${habitId}`;
         setData((prev) => {
-          const exists = prev.habitLogs.some(
-            (log) => log.habitId === habitId && log.date === date
+          const result = applyHabitLog(
+            prev.habits,
+            prev.habitLogs,
+            prev.goals,
+            habitId,
+            date,
+            'toggle',
+            nowIso
           );
+          if (!result.added && !result.removed) {
+            return prev;
+          }
           return {
             ...prev,
-            habitLogs: exists
-              ? prev.habitLogs.filter(
-                  (log) => !(log.habitId === habitId && log.date === date)
-                )
-              : [...prev.habitLogs, { habitId, date }],
-            settings: exists
+            habitLogs: result.habitLogs,
+            goals: result.goals,
+            settings: result.removed
               ? withTombstone(prev.settings, 'habitLog', logKey, nowIso)
               : withoutTombstone(prev.settings, 'habitLog', logKey),
           };

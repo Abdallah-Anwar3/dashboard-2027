@@ -36,6 +36,7 @@ export interface Habit {
   cadence: HabitCadence;
   targetPerWeek?: number;
   archivedAt?: string;
+  goalId?: string;
   updatedAt?: string;
 }
 
