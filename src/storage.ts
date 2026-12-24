@@ -1,6 +1,7 @@
 import type {
   BudgetCategory,
   DashboardData,
+  RecoveryBackup,
   Review,
   StudyPlanBlock,
   Task,
@@ -357,7 +358,43 @@ function sanitizeReview(raw: unknown): Review | null {
   };
 }
 
+export function stripRecoveryBackup(data: DashboardData): DashboardData {
+  if (!data.settings.lastRecoveryBackup) {
+    return data;
+  }
+  const nextSettings = { ...data.settings };
+  delete nextSettings.lastRecoveryBackup;
+  return {
+    ...data,
+    settings: nextSettings,
+  };
+}
+
+function sanitizeRecoveryBackup(raw: unknown): RecoveryBackup | undefined {
+  if (!isObject(raw)) {
+    return undefined;
+  }
+  if (typeof raw.savedAt !== 'string' || raw.savedAt.trim().length === 0) {
+    return undefined;
+  }
+  const validatedData = validateDashboardDataInner(raw.data, false);
+  if (!validatedData) {
+    return undefined;
+  }
+  return {
+    savedAt: raw.savedAt.trim(),
+    data: stripRecoveryBackup(validatedData),
+  };
+}
+
 export function validateDashboardData(raw: unknown): DashboardData | null {
+  return validateDashboardDataInner(raw, true);
+}
+
+function validateDashboardDataInner(
+  raw: unknown,
+  includeRecoveryBackup: boolean
+): DashboardData | null {
   if (!isObject(raw) || raw.version !== 1) {
     return null;
   }
@@ -406,6 +443,9 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
         .filter((cat): cat is BudgetCategory => cat !== null)
     : [];
   const examNotified = sanitizeExamNotified(s.examNotified);
+  const lastRecoveryBackup = includeRecoveryBackup
+    ? sanitizeRecoveryBackup(s.lastRecoveryBackup)
+    : undefined;
 
   const tasks = raw.tasks
     .map(migrateTask)
@@ -450,6 +490,7 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
       ...(monthlyBudget !== undefined ? { monthlyBudget } : {}),
       budgetCategories,
       ...(examNotified ? { examNotified } : {}),
+      ...(lastRecoveryBackup ? { lastRecoveryBackup } : {}),
     },
   };
 }

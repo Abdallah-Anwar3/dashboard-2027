@@ -14,6 +14,7 @@ import {
   Moon,
   Pencil,
   Plus,
+  RotateCcw,
   Sparkles,
   Target,
   Trash2,
@@ -37,11 +38,13 @@ import {
   computeDailyHabitCounts,
   computeDayCompletionPercent,
   computeGoalPercent,
+  countTasksCompletedToday,
   examReminderDedupeKey,
   extractDayCloseLine,
   formatLongDate,
   formatShortDate,
   formatTaskTimeRange,
+  getCompletedTasks,
   getFirstOpenTaskForDate,
   getNearestUpcomingExam,
   getOpenTasksWithoutDueDate,
@@ -69,6 +72,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     addTask,
     updateTask,
     toggleTask,
+    uncompleteTask,
     deleteTask,
     addStudyBlock,
     updateStudyBlock,
@@ -96,6 +100,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     useState<StudyPlanBlock | null>(null);
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [openTasksExpanded, setOpenTasksExpanded] = useState(false);
+  const [completedTasksExpanded, setCompletedTasksExpanded] = useState(false);
   const [showAllCommitments, setShowAllCommitments] = useState(false);
   const [dismissedDate, setDismissedDate] = useState<string | null>(() =>
     loadReviewBannerDismissedDate()
@@ -214,6 +219,11 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     [data.tasks, today]
   );
 
+  const completedTasks = useMemo(
+    () => getCompletedTasks(data.tasks, today),
+    [data.tasks, today]
+  );
+
   const goalMap = useMemo(
     () => new Map(data.goals.map((goal) => [goal.id, goal])),
     [data.goals]
@@ -254,7 +264,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
   );
 
   const tasksCompletedToday = useMemo(
-    () => data.tasks.filter((task) => task.lastDoneDate === today).length,
+    () => countTasksCompletedToday(data.tasks, today),
     [data.tasks, today]
   );
 
@@ -682,20 +692,19 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                   key={task.id}
                   className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]"
                 >
-                  <button
-                    type="button"
-                    onClick={() => toggleTask(task.id)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-start"
-                  >
-                    <span
+                  <div className="flex min-w-0 flex-1 items-center gap-3 text-start">
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(task.id)}
+                      aria-label={`${t.today.toggleTaskAria}: ${task.title}`}
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
                         done
                           ? 'border-emerald-500 bg-emerald-500 text-white'
-                          : 'border-slate-400 dark:border-slate-500'
+                          : 'border-slate-400 hover:border-emerald-500 dark:border-slate-500'
                       }`}
                     >
                       {done ? <Check className="h-3.5 w-3.5" /> : null}
-                    </span>
+                    </button>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p
@@ -739,7 +748,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                         ) : null}
                       </div>
                     </div>
-                  </button>
+                  </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
@@ -805,20 +814,19 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                     key={task.id}
                     className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]"
                   >
-                    <button
-                      type="button"
-                      onClick={() => toggleTask(task.id)}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-start"
-                    >
-                      <span
+                    <div className="flex min-w-0 flex-1 items-center gap-3 text-start">
+                      <button
+                        type="button"
+                        onClick={() => toggleTask(task.id)}
+                        aria-label={`${t.today.toggleTaskAria}: ${task.title}`}
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
                           done
                             ? 'border-emerald-500 bg-emerald-500 text-white'
-                            : 'border-slate-400 dark:border-slate-500'
+                            : 'border-slate-400 hover:border-emerald-500 dark:border-slate-500'
                         }`}
                       >
                         {done ? <Check className="h-3.5 w-3.5" /> : null}
-                      </span>
+                      </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p
@@ -851,7 +859,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                           </div>
                         ) : null}
                       </div>
-                    </button>
+                    </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
@@ -868,6 +876,103 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
                       >
                         <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {completedTasks.length > 0 ? (
+        <Card className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setCompletedTasksExpanded((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-3 text-start"
+          >
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t.today.completedTasksTitle}
+              </h2>
+              <span className="tabular-nums rounded-md bg-slate-200/80 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-[#232f40] dark:text-slate-300">
+                {completedTasks.length}
+              </span>
+            </div>
+            <span className="text-slate-400">
+              {completedTasksExpanded ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </span>
+          </button>
+
+          {completedTasksExpanded ? (
+            <ul className="space-y-2.5 pt-1">
+              {completedTasks.map((task) => {
+                const linkedGoal = task.goalId
+                  ? goalMap.get(task.goalId)
+                  : undefined;
+                const timeRange = formatTaskTimeRange(
+                  task.startTime,
+                  task.endTime
+                );
+                return (
+                  <li
+                    key={task.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium text-slate-400 line-through dark:text-slate-500">
+                          {task.title}
+                        </p>
+                        {timeRange ? (
+                          <span
+                            dir="ltr"
+                            className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-[#232f40] dark:text-slate-400"
+                          >
+                            <Clock className="h-3 w-3" />
+                            {timeRange}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span>
+                          {t.today.recurrence[task.recurrence]}
+                          {task.lastDoneDate
+                            ? ` · ${formatShortDate(task.lastDoneDate, lang)}`
+                            : ''}
+                        </span>
+                        {linkedGoal ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                            <Target className="h-3 w-3" />
+                            <span className="max-w-[160px] truncate">
+                              {linkedGoal.title}
+                            </span>
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => uncompleteTask(task.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/50 hover:text-emerald-600 dark:border-[#253244] dark:text-slate-300 dark:hover:text-emerald-400"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>{t.today.uncompleteTask}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteTask(task.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 px-2.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-500/10 dark:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>{t.common.delete}</span>
                       </button>
                     </div>
                   </li>

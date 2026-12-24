@@ -28,6 +28,7 @@ import {
   loadOwnerUid,
   saveDashboardData,
   saveOwnerUid,
+  stripRecoveryBackup,
   validateDashboardData,
 } from '../storage';
 import type {
@@ -45,6 +46,7 @@ import type {
   Transaction,
 } from '../types';
 import { notifyDueExamReminders } from '../utils/examNotifications';
+import { mergeDashboardData } from '../utils/merge';
 import {
   createId,
   generateMonthlyRecurringTransactions,
@@ -53,13 +55,6 @@ import {
 } from '../utils/metrics';
 
 export type SyncStatus = 'synced' | 'saving' | 'offline' | 'error';
-export type SyncConflictChoice = 'cloud' | 'local';
-
-interface PendingSyncConflict {
-  uid: string;
-  localData: DashboardData;
-  remoteData: DashboardData;
-}
 
 interface DashboardContextValue {
   data: DashboardData;
@@ -71,9 +66,8 @@ interface DashboardContextValue {
   notificationStatus: NotificationStatus;
   enablingNotifications: boolean;
   enableNotifications: () => Promise<void>;
-  hasSyncConflict: boolean;
-  resolvingConflict: boolean;
-  resolveSyncConflict: (choice: SyncConflictChoice) => Promise<void>;
+  mergeToastVisible: boolean;
+  dismissMergeToast: () => void;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
   addGoal: (goal: Omit<Goal, 'id'>) => void;
@@ -87,6 +81,7 @@ interface DashboardContextValue {
   addTask: (task: Omit<Task, 'id'>) => void;
   updateTask: (task: Task) => void;
   toggleTask: (id: string) => void;
+  uncompleteTask: (id: string) => void;
   deleteTask: (id: string) => void;
   addStudyBlock: (block: Omit<StudyPlanBlock, 'id'>) => void;
   updateStudyBlock: (block: StudyPlanBlock) => void;
@@ -112,6 +107,7 @@ interface DashboardContextValue {
   removeKeepStopStartItem: (column: KeepStopStartKey, index: number) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   importData: (raw: unknown) => boolean;
+  restoreLastRecoveryBackup: () => boolean;
   clearAllData: () => void;
 }
 
@@ -140,9 +136,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     useState<NotificationStatus>(() => getNotificationStatus());
   const [enablingNotifications, setEnablingNotifications] = useState(false);
   const [syncReadyUid, setSyncReadyUid] = useState<string | null>(null);
-  const [pendingSyncConflict, setPendingSyncConflict] =
-    useState<PendingSyncConflict | null>(null);
-  const [resolvingConflict, setResolvingConflict] = useState(false);
+  const [mergeToastVisible, setMergeToastVisible] = useState(false);
 
   const latestDataRef = useRef<DashboardData>(data);
   const hydratedUidRef = useRef<string | null>(null);
@@ -154,7 +148,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     if (
       !user ||
       syncReadyUid !== user.uid ||
-      pendingSyncConflict !== null ||
       !data.studyPlan ||
       data.studyPlan.length === 0
     ) {
@@ -207,16 +200,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }, [
     user,
     syncReadyUid,
-    pendingSyncConflict,
     data.studyPlan,
     data.settings.examNotified,
     data.settings.lang,
   ]);
 
   useEffect(() => {
-    if (pendingSyncConflict !== null) {
-      return;
-    }
     const res = generateMonthlyRecurringTransactions(
       data.transactions,
       todayKey()
@@ -230,7 +219,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         return next.changed ? { ...prev, transactions: next.transactions } : prev;
       });
     }
-  }, [data.transactions, pendingSyncConflict]);
+  }, [data.transactions]);
 
   useEffect(() => {
     latestDataRef.current = data;
@@ -276,8 +265,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       hydratedUidRef.current = null;
       lastSyncedJsonRef.current = '';
       setSyncReadyUid(null);
-      setPendingSyncConflict(null);
-      setResolvingConflict(false);
+      setMergeToastVisible(false);
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -304,28 +292,33 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         if (snapshot.exists()) {
           const remote = validateDashboardData(snapshot.data());
           if (remote) {
-            const remoteJson = JSON.stringify(remote);
             const localData = latestDataRef.current;
-            const localJson = JSON.stringify(localData);
+            const localCoreJson = JSON.stringify(stripRecoveryBackup(localData));
+            const remoteCoreJson = JSON.stringify(stripRecoveryBackup(remote));
 
             if (
               isLocalOwnedByCurrentUser &&
               hasDashboardContent(localData) &&
-              hasDashboardContent(remote) &&
-              localJson !== remoteJson
+              localCoreJson !== remoteCoreJson
             ) {
-              setPendingSyncConflict({
-                uid: user.uid,
-                localData,
-                remoteData: remote,
-              });
-              return;
+              const merged = mergeDashboardData(localData, remote);
+              const mergedJson = JSON.stringify(merged);
+              setData(merged);
+              saveDashboardData(merged);
+              saveOwnerUid(user.uid);
+              setSyncStatus(navigator.onLine ? 'saving' : 'offline');
+              await setDoc(docRef, JSON.parse(mergedJson));
+              if (active) {
+                lastSyncedJsonRef.current = mergedJson;
+                setMergeToastVisible(true);
+              }
+            } else {
+              const remoteJson = JSON.stringify(remote);
+              lastSyncedJsonRef.current = remoteJson;
+              setData(remote);
+              saveDashboardData(remote);
+              saveOwnerUid(user.uid);
             }
-
-            lastSyncedJsonRef.current = remoteJson;
-            setData(remote);
-            saveDashboardData(remote);
-            saveOwnerUid(user.uid);
           }
         } else if (isLocalOwnedByCurrentUser) {
           const localJson = JSON.stringify(latestDataRef.current);
@@ -374,7 +367,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       active = false;
       hydratedUidRef.current = null;
       setSyncReadyUid(null);
-      setPendingSyncConflict(null);
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -410,9 +402,27 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           if (remote) {
             const remoteJson = JSON.stringify(remote);
             if (remoteJson !== lastSyncedJsonRef.current) {
-              lastSyncedJsonRef.current = remoteJson;
-              setData(remote);
-              saveDashboardData(remote);
+              const currentLocal = latestDataRef.current;
+              const shouldBackupLocal =
+                hasDashboardContent(currentLocal) &&
+                JSON.stringify(stripRecoveryBackup(currentLocal)) !==
+                  JSON.stringify(stripRecoveryBackup(remote));
+              const nextData: DashboardData = shouldBackupLocal
+                ? {
+                    ...remote,
+                    settings: {
+                      ...remote.settings,
+                      lastRecoveryBackup: {
+                        savedAt: new Date().toISOString(),
+                        data: stripRecoveryBackup(currentLocal),
+                      },
+                    },
+                  }
+                : remote;
+              const nextJson = JSON.stringify(nextData);
+              lastSyncedJsonRef.current = nextJson;
+              setData(nextData);
+              saveDashboardData(nextData);
               saveOwnerUid(syncReadyUid);
             }
           }
@@ -517,53 +527,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           setEnablingNotifications(false);
         }
       },
-      hasSyncConflict: pendingSyncConflict !== null,
-      resolvingConflict,
-      resolveSyncConflict: async (choice) => {
-        if (
-          !pendingSyncConflict ||
-          !user ||
-          pendingSyncConflict.uid !== user.uid ||
-          resolvingConflict
-        ) {
-          return;
-        }
-
-        setResolvingConflict(true);
-        const { localData, remoteData } = pendingSyncConflict;
-
-        if (choice === 'cloud') {
-          const remoteJson = JSON.stringify(remoteData);
-          lastSyncedJsonRef.current = remoteJson;
-          setData(remoteData);
-          saveDashboardData(remoteData);
-          saveOwnerUid(user.uid);
-          setPendingSyncConflict(null);
-          hydratedUidRef.current = user.uid;
-          setSyncReadyUid(user.uid);
-          setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-          setResolvingConflict(false);
-          return;
-        }
-
-        const localJson = JSON.stringify(localData);
-        saveDashboardData(localData);
-        saveOwnerUid(user.uid);
-        setSyncStatus(navigator.onLine ? 'saving' : 'offline');
-
-        try {
-          await setDoc(getUserDocRef(user.uid), JSON.parse(localJson));
-          lastSyncedJsonRef.current = localJson;
-          setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-        } catch {
-          setSyncStatus(navigator.onLine ? 'error' : 'offline');
-        } finally {
-          setPendingSyncConflict(null);
-          hydratedUidRef.current = user.uid;
-          setSyncReadyUid(user.uid);
-          setResolvingConflict(false);
-        }
-      },
+      mergeToastVisible,
+      dismissMergeToast: () => setMergeToastVisible(false),
       signInWithGoogle: async () => {
         setAuthError(false);
         try {
@@ -580,7 +545,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         notifiedExamKeysRef.current.clear();
         hydratedUidRef.current = null;
         setSyncReadyUid(null);
-        setPendingSyncConflict(null);
+        setMergeToastVisible(false);
         await signOut(auth);
       },
       addGoal: (goal) =>
@@ -690,13 +655,30 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
                 return task;
               }
               const done = isTaskDone(task, today);
+              if (done) {
+                const next = { ...task };
+                delete next.lastDoneDate;
+                return next;
+              }
               return {
                 ...task,
-                lastDoneDate: done ? undefined : today,
+                lastDoneDate: today,
               };
             }),
           };
         }),
+      uncompleteTask: (id) =>
+        setData((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((task) => {
+            if (task.id !== id) {
+              return task;
+            }
+            const next = { ...task };
+            delete next.lastDoneDate;
+            return next;
+          }),
+        })),
       deleteTask: (id) =>
         setData((prev) => ({
           ...prev,
@@ -879,6 +861,27 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         setData(validated);
         return true;
       },
+      restoreLastRecoveryBackup: () => {
+        const backup = latestDataRef.current.settings.lastRecoveryBackup;
+        if (!backup) {
+          return false;
+        }
+        const validated = validateDashboardData(backup.data);
+        if (!validated) {
+          return false;
+        }
+        setData((prev) => ({
+          ...validated,
+          settings: {
+            ...validated.settings,
+            lastRecoveryBackup: {
+              savedAt: new Date().toISOString(),
+              data: stripRecoveryBackup(prev),
+            },
+          },
+        }));
+        return true;
+      },
       clearAllData: () => {
         notifiedExamKeysRef.current.clear();
         setData((prev) => {
@@ -887,6 +890,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             budgetCategories: [],
           };
           delete nextSettings.examNotified;
+          delete nextSettings.lastRecoveryBackup;
           return {
             ...createInitialData(),
             studyPlan: [],
@@ -904,8 +908,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     syncStatus,
     notificationStatus,
     enablingNotifications,
-    pendingSyncConflict,
-    resolvingConflict,
+    mergeToastVisible,
   ]);
 
   return (

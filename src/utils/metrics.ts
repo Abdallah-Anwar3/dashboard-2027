@@ -237,6 +237,33 @@ export function formatTaskTimeRange(
   return null;
 }
 
+export function getCompletedTasks(tasks: Task[], todayStr: string): Task[] {
+  return tasks
+    .filter((task) => isTaskDone(task, todayStr))
+    .sort((a, b) => {
+      const doneCmp = (b.lastDoneDate ?? '').localeCompare(
+        a.lastDoneDate ?? ''
+      );
+      if (doneCmp !== 0) {
+        return doneCmp;
+      }
+      return a.title.localeCompare(b.title);
+    });
+}
+
+export function countTasksCompletedToday(
+  tasks: Task[],
+  todayStr: string
+): number {
+  const uniqueIds = new Set<string>();
+  for (const task of tasks) {
+    if (task.lastDoneDate === todayStr) {
+      uniqueIds.add(task.id);
+    }
+  }
+  return uniqueIds.size;
+}
+
 export function getTasksDueToday(tasks: Task[], todayStr: string): Task[] {
   const due = tasks.filter((task) => {
     if (task.recurrence !== 'once') {
@@ -801,6 +828,7 @@ export interface SearchResultItem {
   listKind?: ListKind;
   reviewWeekStart?: string;
   journalDate?: string;
+  taskDone?: boolean;
 }
 
 export interface SearchResultGroup {
@@ -810,7 +838,8 @@ export interface SearchResultGroup {
 
 export function searchDashboard(
   data: DashboardData,
-  query: string
+  query: string,
+  todayStr: string = todayKey()
 ): SearchResultGroup[] {
   const q = query.trim().toLowerCase();
   if (!q) {
@@ -839,6 +868,7 @@ export function searchDashboard(
         title: task.title,
         meta: parts.length > 0 ? parts.join(' · ') : undefined,
         screen: 'today',
+        taskDone: isTaskDone(task, todayStr),
       };
     });
   if (taskItems.length > 0) {

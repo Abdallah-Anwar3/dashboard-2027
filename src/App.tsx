@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { Layout } from './components/Layout';
-import { SyncConflictModal } from './components/SyncConflictModal';
+import { SyncMergeToast } from './components/SyncMergeToast';
 import { DashboardProvider, useDashboard } from './context/DashboardContext';
 import { AuthScreen } from './screens/AuthScreen';
 import { TodayScreen } from './screens/TodayScreen';
@@ -86,7 +86,7 @@ function DashboardRouter() {
           {renderScreen()}
         </Suspense>
       </Layout>
-      <SyncConflictModal />
+      <SyncMergeToast />
     </>
   );
 }

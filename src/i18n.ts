@@ -48,6 +48,9 @@ export interface Dictionary {
     taskGoalLabel: string;
     taskNoGoal: string;
     openTasksTitle: string;
+    completedTasksTitle: string;
+    toggleTaskAria: string;
+    uncompleteTask: string;
     recurrence: Record<TaskRecurrence, string>;
     habitsTitle: string;
     emptyHabitsTitle: string;
@@ -322,10 +325,8 @@ export interface Dictionary {
     signInWithGoogle: string;
     loading: string;
     signInError: string;
-    conflictTitle: string;
-    conflictMessage: string;
-    useCloudButton: string;
-    uploadLocalButton: string;
+    mergedToastMessage: string;
+    downloadBackupButton: string;
   };
   settings: {
     title: string;
@@ -366,6 +367,14 @@ export interface Dictionary {
     importHint: string;
     importSuccess: string;
     importError: string;
+    restoreBackupButton: string;
+    restoreBackupHint: string;
+    restoreBackupEmpty: string;
+    restoreBackupSavedAt: string;
+    restoreConfirmTitle: string;
+    restoreConfirmMessage: string;
+    restoreConfirmAction: string;
+    restoreSuccess: string;
     clearButton: string;
     clearHint: string;
     clearConfirmTitle: string;
@@ -425,6 +434,9 @@ export const translations: Record<Language, Dictionary> = {
       taskGoalLabel: 'الهدف',
       taskNoGoal: 'بدون هدف',
       openTasksTitle: 'مهام مفتوحة',
+      completedTasksTitle: 'المهام المكتملة',
+      toggleTaskAria: 'تبديل إكمال المهمة',
+      uncompleteTask: 'إلغاء الإكمال',
       recurrence: {
         once: 'مرة واحدة',
         daily: 'يومي',
@@ -744,11 +756,8 @@ export const translations: Record<Language, Dictionary> = {
       signInWithGoogle: 'الدخول بجوجل',
       loading: 'جاري التحميل...',
       signInError: 'تعذر تسجيل الدخول بجوجل. حاول مرة أخرى.',
-      conflictTitle: 'تعارض في البيانات',
-      conflictMessage:
-        'توجد بيانات محفوظة على هذا الجهاز وبيانات مختلفة على السحابة. اختر النسخة التي تريد الاحتفاظ بها للمتابعة.',
-      useCloudButton: 'استخدم داتا السحابة',
-      uploadLocalButton: 'ارفع داتا الجهاز',
+      mergedToastMessage: 'تم دمج نسختي الجهاز والسحابة',
+      downloadBackupButton: 'تنزيل نسخة احتياطية',
     },
     settings: {
       title: 'الإعدادات',
@@ -791,6 +800,15 @@ export const translations: Record<Language, Dictionary> = {
       importHint: 'استرجع بياناتك من ملف نسخة احتياطية سابق',
       importSuccess: 'تم استيراد البيانات بنجاح.',
       importError: 'تعذر قراءة الملف. تأكد من أنه ملف JSON صالح من هذه اللوحة.',
+      restoreBackupButton: 'استعادة آخر نسخة',
+      restoreBackupHint: 'استعادة النسخة المحفوظة تلقائياً قبل آخر دمج أو مزامنة',
+      restoreBackupEmpty: 'لا توجد نسخة استعادة محفوظة بعد',
+      restoreBackupSavedAt: 'آخر نسخة:',
+      restoreConfirmTitle: 'تأكيد استعادة النسخة',
+      restoreConfirmMessage:
+        'سيتم استبدال بياناتك الحالية بالنسخة الاحتياطية المحفوظة تلقائياً ومزامنتها. هل تريد المتابعة؟',
+      restoreConfirmAction: 'نعم، استعد النسخة',
+      restoreSuccess: 'تمت استعادة آخر نسخة احتياطية بنجاح.',
       clearButton: 'مسح جميع البيانات',
       clearHint: 'إعادة ضبط اللوحة وحذف جميع السجلات المحلية',
       clearConfirmTitle: 'تأكيد مسح البيانات',
@@ -848,6 +866,9 @@ export const translations: Record<Language, Dictionary> = {
       taskGoalLabel: 'Goal',
       taskNoGoal: 'No goal',
       openTasksTitle: 'Open tasks',
+      completedTasksTitle: 'Completed tasks',
+      toggleTaskAria: 'Toggle task completion',
+      uncompleteTask: 'Uncomplete',
       recurrence: {
         once: 'Once',
         daily: 'Daily',
@@ -1167,11 +1188,8 @@ export const translations: Record<Language, Dictionary> = {
       signInWithGoogle: 'Sign in with Google',
       loading: 'Loading...',
       signInError: 'Could not sign in with Google. Please try again.',
-      conflictTitle: 'Data conflict',
-      conflictMessage:
-        'This device and your cloud account both have saved data that differ. Choose which copy to keep to continue.',
-      useCloudButton: 'Use cloud data',
-      uploadLocalButton: 'Upload device data',
+      mergedToastMessage: 'Merged device and cloud data',
+      downloadBackupButton: 'Download backup',
     },
     settings: {
       title: 'Settings',
@@ -1214,6 +1232,16 @@ export const translations: Record<Language, Dictionary> = {
       importHint: 'Restore your dashboard from a previous JSON backup',
       importSuccess: 'Data imported successfully.',
       importError: 'Could not read file. Make sure it is a valid dashboard JSON backup.',
+      restoreBackupButton: 'Restore last backup',
+      restoreBackupHint:
+        'Restore the automatic snapshot saved before the last sync merge or overwrite',
+      restoreBackupEmpty: 'No recovery snapshot saved yet',
+      restoreBackupSavedAt: 'Last snapshot:',
+      restoreConfirmTitle: 'Confirm backup restore',
+      restoreConfirmMessage:
+        'Your current data will be replaced with the automatically saved recovery snapshot and synced. Continue?',
+      restoreConfirmAction: 'Yes, restore backup',
+      restoreSuccess: 'Last recovery backup restored successfully.',
       clearButton: 'Clear all data',
       clearHint: 'Reset the dashboard and erase all local records',
       clearConfirmTitle: 'Confirm data reset',

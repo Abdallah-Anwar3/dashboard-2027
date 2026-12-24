@@ -116,6 +116,11 @@ export interface NavigationTarget {
   journalDate?: string;
 }
 
+export interface RecoveryBackup {
+  savedAt: string;
+  data: DashboardData;
+}
+
 export interface Settings {
   lang: Language;
   theme: Theme;
@@ -123,6 +128,7 @@ export interface Settings {
   monthlyBudget?: number;
   budgetCategories?: BudgetCategory[];
   examNotified?: Record<string, string>;
+  lastRecoveryBackup?: RecoveryBackup;
 }
 
 export interface DashboardData {
