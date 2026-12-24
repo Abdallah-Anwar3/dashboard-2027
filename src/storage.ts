@@ -1,4 +1,3 @@
-import dayjs from 'dayjs';
 import type {
   BudgetCategory,
   DashboardData,
@@ -13,108 +12,12 @@ export const OWNER_UID_STORAGE_KEY = 'life_dashboard_2027_uid';
 export const REVIEW_BANNER_DISMISSED_KEY =
   'life_dashboard_2027_review_banner_dismissed';
 
-export const DEFAULT_STUDY_PLAN: StudyPlanBlock[] = [
-  {
-    id: 'study-data-analysis',
-    subject: 'تحليل البيانات',
-    startDate: '2026-12-24',
-    endDate: '2026-12-26',
-    examDate: '2026-12-27',
-  },
-  {
-    id: 'study-forecasting',
-    subject: 'تقنيات التنبؤ',
-    startDate: '2026-12-27',
-    endDate: '2026-12-29',
-    examDate: '2026-12-30',
-  },
-  {
-    id: 'study-dynamical-systems',
-    subject: 'النظم الديناميكية',
-    startDate: '2026-12-30',
-    endDate: '2027-01-02',
-    examDate: '2027-01-03',
-  },
-  {
-    id: 'study-computational-intelligence',
-    subject: 'الذكاء الحسابي',
-    startDate: '2027-01-03',
-    endDate: '2027-01-09',
-    examDate: '2027-01-10',
-  },
-  {
-    id: 'study-stochastic-methods',
-    subject: 'الطرق العشوائية',
-    startDate: '2027-01-10',
-    endDate: '2027-01-12',
-    examDate: '2027-01-13',
-  },
-];
-
-export const DEFAULT_BUDGET_CATEGORIES: BudgetCategory[] = [
-  { id: 'budget-fixed', label: 'ثابت', amount: 700 },
-  { id: 'budget-daily', label: 'مصاريف يومية', amount: 3000 },
-  { id: 'budget-savings', label: 'توفير', amount: 1500 },
-  { id: 'budget-emergency', label: 'طوارئ', amount: 800 },
-];
-
-const DEFAULT_RECURRING_IDS = new Set([
-  'rec-salary',
-  'rec-omega3',
-  'rec-internet',
-]);
-
-export function createDefaultStudyPlan(): StudyPlanBlock[] {
-  return DEFAULT_STUDY_PLAN.map((block) => ({ ...block }));
-}
-
-export function createDefaultBudgetCategories(): BudgetCategory[] {
-  return DEFAULT_BUDGET_CATEGORIES.map((category) => ({ ...category }));
-}
-
-export function createDefaultRecurringTransactions(
-  dateStr = dayjs().format('YYYY-MM-DD')
-): Transaction[] {
-  return [
-    {
-      id: 'rec-salary',
-      date: dateStr,
-      amount: 6000,
-      type: 'income',
-      category: 'راتب',
-      note: 'دخل',
-      recurringMonthly: true,
-    },
-    {
-      id: 'rec-omega3',
-      date: dateStr,
-      amount: 300,
-      type: 'expense',
-      category: 'صحة',
-      note: 'أوميجا ٣',
-      recurringMonthly: true,
-    },
-    {
-      id: 'rec-internet',
-      date: dateStr,
-      amount: 400,
-      type: 'expense',
-      category: 'فواتير',
-      note: 'الإنترنت',
-      recurringMonthly: true,
-    },
-  ];
-}
-
 export function hasDashboardContent(data: DashboardData): boolean {
-  const hasUserTransactions = data.transactions.some(
-    (tx) => !DEFAULT_RECURRING_IDS.has(tx.id)
-  );
   return (
     data.goals.length > 0 ||
     data.habits.length > 0 ||
     data.tasks.length > 0 ||
-    hasUserTransactions ||
+    data.transactions.length > 0 ||
     data.journal.length > 0 ||
     data.reviews.length > 0 ||
     data.listItems.length > 0
@@ -165,8 +68,8 @@ export function createInitialData(): DashboardData {
     habits: [],
     habitLogs: [],
     tasks: [],
-    studyPlan: createDefaultStudyPlan(),
-    transactions: createDefaultRecurringTransactions(),
+    studyPlan: [],
+    transactions: [],
     journal: [],
     reviews: [],
     listItems: [],
@@ -179,7 +82,7 @@ export function createInitialData(): DashboardData {
       lang: 'ar',
       theme: 'dark',
       reminderTime: '09:00',
-      budgetCategories: createDefaultBudgetCategories(),
+      budgetCategories: [],
     },
   };
 }

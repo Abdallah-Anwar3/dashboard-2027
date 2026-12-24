@@ -91,7 +91,6 @@ export interface Dictionary {
     editBlock: string;
     editBlockAria: string;
     deleteBlockAria: string;
-    loadDefaultPlan: string;
     subjectLabel: string;
     subjectHint: string;
     startDateLabel: string;
@@ -108,8 +107,6 @@ export interface Dictionary {
     examToday: string;
     examTodayShort: string;
     nextExamTitle: string;
-    emptyTitle: string;
-    emptyDescription: string;
   };
   search: {
     buttonLabel: string;
@@ -211,15 +208,11 @@ export interface Dictionary {
     editBudgetCategory: string;
     editBudgetCategoryAria: string;
     deleteBudgetCategoryAria: string;
-    loadDefaultBudgetCategories: string;
     budgetCategoryLabel: string;
     budgetCategoryHint: string;
     budgetCategoryAmountLabel: string;
-    budgetCategoriesEmptyTitle: string;
-    budgetCategoriesEmptyDescription: string;
     recurringMonthlyLabel: string;
     recurringBadge: string;
-    loadDefaultRecurring: string;
     editTransaction: string;
     editTransactionAria: string;
     topCategoriesTitle: string;
@@ -467,9 +460,8 @@ export const translations: Record<Language, Dictionary> = {
       editBlock: 'تعديل المادة',
       editBlockAria: 'تعديل المادة',
       deleteBlockAria: 'حذف المادة',
-      loadDefaultPlan: 'تحميل جدول الامتحانات',
       subjectLabel: 'اسم المادة',
-      subjectHint: 'مثال: تحليل البيانات',
+      subjectHint: 'مثال: الإحصاء، الفيزياء، البرمجة',
       startDateLabel: 'تاريخ البداية',
       endDateLabel: 'تاريخ النهاية',
       examDateLabel: 'تاريخ الامتحان',
@@ -484,8 +476,6 @@ export const translations: Record<Language, Dictionary> = {
       examToday: 'الامتحان النهاردة',
       examTodayShort: 'اليوم',
       nextExamTitle: 'أقرب امتحان قادم',
-      emptyTitle: 'لا توجد مواد في خطة المذاكرة',
-      emptyDescription: 'أضف موادك ومواعيد امتحاناتها لمتابعة العد التنازلي يومياً.',
     },
     search: {
       buttonLabel: 'بحث',
@@ -588,16 +578,11 @@ export const translations: Record<Language, Dictionary> = {
       editBudgetCategory: 'تعديل الفئة',
       editBudgetCategoryAria: 'تعديل فئة الميزانية',
       deleteBudgetCategoryAria: 'حذف فئة الميزانية',
-      loadDefaultBudgetCategories: 'تحميل الفئات الافتراضية',
       budgetCategoryLabel: 'اسم الفئة',
-      budgetCategoryHint: 'مثال: ثابت، مصاريف يومية، توفير',
+      budgetCategoryHint: 'مثال: فواتير، طعام، ادخار',
       budgetCategoryAmountLabel: 'المبلغ المخصص',
-      budgetCategoriesEmptyTitle: 'لا توجد فئات ميزانية بعد',
-      budgetCategoriesEmptyDescription:
-        'قسّم ميزانيتك الشهرية لفئات واضحة لمتابعة الصرف في كل بند.',
       recurringMonthlyLabel: 'تتكرر كل شهر',
       recurringBadge: 'شهري',
-      loadDefaultRecurring: 'تحميل المتكررات الافتراضية',
       editTransaction: 'تعديل المعاملة',
       editTransactionAria: 'تعديل المعاملة',
       topCategoriesTitle: 'أكثر الفئات صرفاً',
@@ -884,9 +869,8 @@ export const translations: Record<Language, Dictionary> = {
       editBlock: 'Edit subject',
       editBlockAria: 'Edit subject',
       deleteBlockAria: 'Delete subject',
-      loadDefaultPlan: 'Load default schedule',
       subjectLabel: 'Subject',
-      subjectHint: 'e.g. Data Analysis',
+      subjectHint: 'e.g. Statistics, Physics, Programming',
       startDateLabel: 'Start date',
       endDateLabel: 'End date',
       examDateLabel: 'Exam date',
@@ -901,8 +885,6 @@ export const translations: Record<Language, Dictionary> = {
       examToday: 'exam is today',
       examTodayShort: 'Today',
       nextExamTitle: 'Next upcoming exam',
-      emptyTitle: 'No study blocks scheduled',
-      emptyDescription: 'Add your subjects and exam dates to track your daily countdown.',
     },
     search: {
       buttonLabel: 'Search',
@@ -1005,16 +987,11 @@ export const translations: Record<Language, Dictionary> = {
       editBudgetCategory: 'Edit category',
       editBudgetCategoryAria: 'Edit budget category',
       deleteBudgetCategoryAria: 'Delete budget category',
-      loadDefaultBudgetCategories: 'Load default categories',
       budgetCategoryLabel: 'Category name',
-      budgetCategoryHint: 'e.g. Fixed, Daily expenses, Savings',
+      budgetCategoryHint: 'e.g. Bills, Food, Savings',
       budgetCategoryAmountLabel: 'Allocated amount',
-      budgetCategoriesEmptyTitle: 'No budget categories yet',
-      budgetCategoriesEmptyDescription:
-        'Split your monthly budget into clear categories to track spending.',
       recurringMonthlyLabel: 'Repeats monthly',
       recurringBadge: 'Monthly',
-      loadDefaultRecurring: 'Load default recurring',
       editTransaction: 'Edit transaction',
       editTransactionAria: 'Edit transaction',
       topCategoriesTitle: 'Top spending categories',

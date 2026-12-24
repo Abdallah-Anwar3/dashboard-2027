@@ -22,9 +22,6 @@ import {
   type NotificationStatus,
 } from '../messaging';
 import {
-  createDefaultBudgetCategories,
-  createDefaultRecurringTransactions,
-  createDefaultStudyPlan,
   createInitialData,
   hasDashboardContent,
   loadDashboardData,
@@ -93,15 +90,12 @@ interface DashboardContextValue {
   addStudyBlock: (block: Omit<StudyPlanBlock, 'id'>) => void;
   updateStudyBlock: (block: StudyPlanBlock) => void;
   deleteStudyBlock: (id: string) => void;
-  seedDefaultStudyPlan: () => void;
   addTransaction: (tx: Omit<Transaction, 'id'>) => void;
   updateTransaction: (tx: Transaction) => void;
   deleteTransaction: (id: string) => void;
-  seedDefaultRecurringTransactions: () => void;
   addBudgetCategory: (category: Omit<BudgetCategory, 'id'>) => void;
   updateBudgetCategory: (category: BudgetCategory) => void;
   deleteBudgetCategory: (id: string) => void;
-  seedDefaultBudgetCategories: () => void;
   upsertJournalEntry: (entry: JournalEntry) => void;
   deleteJournalEntry: (date: string) => void;
   upsertReview: (review: Review) => void;
@@ -659,11 +653,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ...prev,
           studyPlan: (prev.studyPlan ?? []).filter((item) => item.id !== id),
         })),
-      seedDefaultStudyPlan: () =>
-        setData((prev) => ({
-          ...prev,
-          studyPlan: createDefaultStudyPlan(),
-        })),
       addTransaction: (tx) =>
         setData((prev) => ({
           ...prev,
@@ -681,17 +670,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ...prev,
           transactions: prev.transactions.filter((tx) => tx.id !== id),
         })),
-      seedDefaultRecurringTransactions: () =>
-        setData((prev) => {
-          const existingIds = new Set(prev.transactions.map((tx) => tx.id));
-          const toAdd = createDefaultRecurringTransactions(todayKey()).filter(
-            (tx) => !existingIds.has(tx.id)
-          );
-          return {
-            ...prev,
-            transactions: [...toAdd, ...prev.transactions],
-          };
-        }),
       addBudgetCategory: (category) =>
         setData((prev) => ({
           ...prev,
@@ -721,14 +699,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             budgetCategories: (prev.settings.budgetCategories ?? []).filter(
               (item) => item.id !== id
             ),
-          },
-        })),
-      seedDefaultBudgetCategories: () =>
-        setData((prev) => ({
-          ...prev,
-          settings: {
-            ...prev.settings,
-            budgetCategories: createDefaultBudgetCategories(),
           },
         })),
       upsertJournalEntry: (entry) =>
