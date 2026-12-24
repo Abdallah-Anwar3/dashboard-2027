@@ -3,6 +3,7 @@ import type {
   DashboardData,
   RecoveryBackup,
   Review,
+  SavingsGoal,
   StudyPlanBlock,
   Task,
   Transaction,
@@ -227,7 +228,9 @@ function migrateTransaction(raw: unknown): Transaction | null {
     typeof raw.amount !== 'number' ||
     !Number.isFinite(raw.amount) ||
     raw.amount < 0 ||
-    (raw.type !== 'income' && raw.type !== 'expense') ||
+    (raw.type !== 'income' &&
+      raw.type !== 'expense' &&
+      raw.type !== 'saving') ||
     typeof raw.category !== 'string'
   ) {
     return null;
@@ -370,6 +373,27 @@ export function stripRecoveryBackup(data: DashboardData): DashboardData {
   };
 }
 
+function sanitizeSavingsGoal(raw: unknown): SavingsGoal | undefined {
+  if (!isObject(raw)) {
+    return undefined;
+  }
+  if (
+    typeof raw.year !== 'number' ||
+    !Number.isInteger(raw.year) ||
+    raw.year < 2000 ||
+    raw.year > 2100 ||
+    typeof raw.target !== 'number' ||
+    !Number.isFinite(raw.target) ||
+    raw.target <= 0
+  ) {
+    return undefined;
+  }
+  return {
+    year: raw.year,
+    target: raw.target,
+  };
+}
+
 function sanitizeRecoveryBackup(raw: unknown): RecoveryBackup | undefined {
   if (!isObject(raw)) {
     return undefined;
@@ -442,6 +466,7 @@ function validateDashboardDataInner(
         .map(sanitizeBudgetCategory)
         .filter((cat): cat is BudgetCategory => cat !== null)
     : [];
+  const savingsGoal = sanitizeSavingsGoal(s.savingsGoal);
   const examNotified = sanitizeExamNotified(s.examNotified);
   const lastRecoveryBackup = includeRecoveryBackup
     ? sanitizeRecoveryBackup(s.lastRecoveryBackup)
@@ -489,6 +514,7 @@ function validateDashboardDataInner(
       reminderTime,
       ...(monthlyBudget !== undefined ? { monthlyBudget } : {}),
       budgetCategories,
+      ...(savingsGoal ? { savingsGoal } : {}),
       ...(examNotified ? { examNotified } : {}),
       ...(lastRecoveryBackup ? { lastRecoveryBackup } : {}),
     },

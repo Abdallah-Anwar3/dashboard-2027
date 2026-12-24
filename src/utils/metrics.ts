@@ -12,6 +12,7 @@ import type {
   ListKind,
   MoodScore,
   Review,
+  SavingsGoal,
   ScreenId,
   StudyPlanBlock,
   Task,
@@ -327,9 +328,10 @@ export function getOpenTasksWithoutDueDate(
 export function computeMonthFinancials(
   transactions: Transaction[],
   referenceMonth = dayjs().format('YYYY-MM')
-): { income: number; expense: number; balance: number } {
+): { income: number; expense: number; saved: number; balance: number } {
   let income = 0;
   let expense = 0;
+  let saved = 0;
 
   for (const tx of transactions) {
     if (tx.date.slice(0, 7) !== referenceMonth) {
@@ -337,15 +339,99 @@ export function computeMonthFinancials(
     }
     if (tx.type === 'income') {
       income += tx.amount;
-    } else {
+    } else if (tx.type === 'expense') {
       expense += tx.amount;
+    } else if (tx.type === 'saving') {
+      saved += tx.amount;
     }
   }
 
   return {
     income,
     expense,
-    balance: income - expense,
+    saved,
+    balance: income - expense - saved,
+  };
+}
+
+export function computeMonthlySaved(
+  transactions: Transaction[],
+  referenceMonth = dayjs().format('YYYY-MM')
+): number {
+  let saved = 0;
+  for (const tx of transactions) {
+    if (tx.type === 'saving' && tx.date.slice(0, 7) === referenceMonth) {
+      saved += tx.amount;
+    }
+  }
+  return saved;
+}
+
+export function computeTotalSaved(transactions: Transaction[]): number {
+  let total = 0;
+  for (const tx of transactions) {
+    if (tx.type === 'saving') {
+      total += tx.amount;
+    }
+  }
+  return total;
+}
+
+export type SavingsPaceStatus = 'ahead' | 'behind' | 'on_track';
+
+export interface SavingsGoalProgress {
+  year: number;
+  target: number;
+  monthlyTarget: number;
+  totalSaved: number;
+  remaining: number;
+  percent: number;
+  elapsedMonths: number;
+  expectedByNow: number;
+  paceDiff: number;
+  paceStatus: SavingsPaceStatus;
+}
+
+export function computeSavingsGoalProgress(
+  transactions: Transaction[],
+  goal: SavingsGoal | undefined,
+  referenceDateStr: string = todayKey()
+): SavingsGoalProgress | null {
+  if (!goal || !Number.isFinite(goal.target) || goal.target <= 0) {
+    return null;
+  }
+
+  const totalSaved = computeTotalSaved(transactions);
+  const monthlyTarget = goal.target / 12;
+  const remaining = Math.max(0, goal.target - totalSaved);
+  const percent = Math.round((totalSaved / goal.target) * 100);
+
+  const ref = dayjs(referenceDateStr);
+  const refYear = ref.year();
+  const refMonth = ref.month() + 1;
+  const elapsedMonths =
+    refYear < goal.year ? 0 : refYear > goal.year ? 12 : refMonth;
+
+  const expectedByNow = monthlyTarget * elapsedMonths;
+  const paceDiff = totalSaved - expectedByNow;
+  const paceStatus: SavingsPaceStatus =
+    Math.abs(paceDiff) < 0.01
+      ? 'on_track'
+      : paceDiff > 0
+        ? 'ahead'
+        : 'behind';
+
+  return {
+    year: goal.year,
+    target: goal.target,
+    monthlyTarget,
+    totalSaved,
+    remaining,
+    percent,
+    elapsedMonths,
+    expectedByNow,
+    paceDiff,
+    paceStatus,
   };
 }
 
@@ -380,7 +466,7 @@ export function computeMonthlySeries(
     }
     if (tx.type === 'income') {
       bucket.income += tx.amount;
-    } else {
+    } else if (tx.type === 'expense') {
       bucket.expense += tx.amount;
     }
   }
@@ -903,13 +989,17 @@ export function searchDashboard(
 
   const transactionItems: SearchResultItem[] = data.transactions
     .filter((tx) => matches(tx.note) || matches(tx.category))
-    .map((tx) => ({
-      id: tx.id,
-      title: tx.category,
-      subtitle: tx.note,
-      meta: `${tx.type === 'income' ? '+' : '-'}${formatAmount(tx.amount, lang)} · ${formatShortDate(tx.date, lang)}`,
-      screen: 'money',
-    }));
+    .map((tx) => {
+      const sign =
+        tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : '';
+      return {
+        id: tx.id,
+        title: tx.category,
+        subtitle: tx.note,
+        meta: `${sign}${formatAmount(tx.amount, lang)} · ${formatShortDate(tx.date, lang)}`,
+        screen: 'money',
+      };
+    });
   if (transactionItems.length > 0) {
     groups.push({ key: 'transactions', items: transactionItems });
   }
@@ -1106,6 +1196,7 @@ export function formatReviewMarkdown(
 export interface BudgetCategorySpendingItem {
   category: BudgetCategory;
   spent: number;
+  remaining: number;
   percent: number;
   exceeded: boolean;
 }
@@ -1133,11 +1224,13 @@ export function computeBudgetCategorySpending(
 
   return categories.map((category) => {
     const spent = spentByLabel.get(category.label.trim().toLowerCase()) ?? 0;
+    const remaining = category.amount - spent;
     const percent =
       category.amount > 0 ? Math.round((spent / category.amount) * 100) : 0;
     return {
       category,
       spent,
+      remaining,
       percent,
       exceeded: spent > category.amount,
     };

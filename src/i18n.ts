@@ -212,7 +212,26 @@ export interface Dictionary {
     nextMonth: string;
     thisMonthIncome: string;
     thisMonthExpense: string;
+    thisMonthSaved: string;
     thisMonthBalance: string;
+    savingsCardTitle: string;
+    savingsMonthLabel: string;
+    savingsTotalLabel: string;
+    savingsGoalSetButton: string;
+    savingsGoalEditButton: string;
+    savingsGoalEmptyTitle: string;
+    savingsGoalEmptyDescription: string;
+    savingsGoalModalTitle: string;
+    savingsGoalYearLabel: string;
+    savingsGoalYearHint: string;
+    savingsGoalTargetLabel: string;
+    savingsGoalTargetHint: string;
+    savingsMonthlyTargetLabel: string;
+    savingsYearlyTargetLabel: string;
+    savingsRemainingLabel: string;
+    savingsPaceAheadPrefix: string;
+    savingsPaceBehindPrefix: string;
+    savingsPaceOnTrack: string;
     budgetTitle: string;
     budgetUnsetHint: string;
     setBudget: string;
@@ -227,6 +246,11 @@ export interface Dictionary {
     budgetCategoryLabel: string;
     budgetCategoryHint: string;
     budgetCategoryAmountLabel: string;
+    categoryAllocatedLabel: string;
+    categorySpentLabel: string;
+    categoryRemainingLabel: string;
+    categoryOverLabel: string;
+    quickAddExpenseAria: string;
     recurringMonthlyLabel: string;
     recurringBadge: string;
     editTransaction: string;
@@ -236,6 +260,7 @@ export interface Dictionary {
     monthlyChartEmpty: string;
     income: string;
     expense: string;
+    saving: string;
     transactionsTitle: string;
     addTransaction: string;
     formTitle: string;
@@ -603,14 +628,34 @@ export const translations: Record<Language, Dictionary> = {
       previousMonth: 'الشهر السابق',
       currentMonth: 'هذا الشهر',
       nextMonth: 'الشهر التالي',
-      thisMonthIncome: 'دخل الشهر',
-      thisMonthExpense: 'مصروف الشهر',
-      thisMonthBalance: 'صافي الرصيد',
+      thisMonthIncome: 'الدخل',
+      thisMonthExpense: 'المصاريف',
+      thisMonthSaved: 'اللي اتحوّش',
+      thisMonthBalance: 'الصافي',
+      savingsCardTitle: 'التحويش',
+      savingsMonthLabel: 'الشهر ده حوّشت',
+      savingsTotalLabel: 'إجمالي اللي اتحوّش',
+      savingsGoalSetButton: 'تحديد هدف التحويش',
+      savingsGoalEditButton: 'تعديل الهدف',
+      savingsGoalEmptyTitle: 'لم تحدد هدف التحويش السنوي بعد',
+      savingsGoalEmptyDescription:
+        'حدد السنة والمبلغ المستهدف لمتابعة التقدم والمعدل الشهري.',
+      savingsGoalModalTitle: 'هدف التحويش السنوي',
+      savingsGoalYearLabel: 'السنة',
+      savingsGoalYearHint: 'أدخل السنة',
+      savingsGoalTargetLabel: 'المبلغ المستهدف',
+      savingsGoalTargetHint: 'أدخل المبلغ المستهدف',
+      savingsMonthlyTargetLabel: 'الهدف الشهري',
+      savingsYearlyTargetLabel: 'الهدف السنوي',
+      savingsRemainingLabel: 'المتبقي',
+      savingsPaceAheadPrefix: 'متقدم عن المعدل الشهري بـ',
+      savingsPaceBehindPrefix: 'متأخر عن المعدل الشهري بـ',
+      savingsPaceOnTrack: 'على المعدل الشهري تماماً',
       budgetTitle: 'حد الإنفاق الشهري',
       budgetUnsetHint: 'اختياري — حدد ميزانية شهرية لمتابعة مصروفاتك',
       setBudget: 'تحديد حد',
       editBudget: 'تعديل الحد',
-      budgetInputHint: 'مثال: 10000 (اتركه فارغاً للإلغاء)',
+      budgetInputHint: 'أدخل الحد الشهري (اتركه فارغاً للإلغاء)',
       budgetExceededPrefix: 'تجاوزت الحد بـ',
       budgetCategoriesTitle: 'فئات الميزانية',
       addBudgetCategory: 'إضافة فئة',
@@ -618,8 +663,13 @@ export const translations: Record<Language, Dictionary> = {
       editBudgetCategoryAria: 'تعديل فئة الميزانية',
       deleteBudgetCategoryAria: 'حذف فئة الميزانية',
       budgetCategoryLabel: 'اسم الفئة',
-      budgetCategoryHint: 'مثال: فواتير، طعام، ادخار',
+      budgetCategoryHint: 'اسم الفئة',
       budgetCategoryAmountLabel: 'المبلغ المخصص',
+      categoryAllocatedLabel: 'المخصص',
+      categorySpentLabel: 'المصروف',
+      categoryRemainingLabel: 'المتبقي',
+      categoryOverLabel: 'تجاوز بـ',
+      quickAddExpenseAria: 'إضافة مصروف سريع لهذه الفئة',
       recurringMonthlyLabel: 'تتكرر كل شهر',
       recurringBadge: 'شهري',
       editTransaction: 'تعديل المعاملة',
@@ -629,6 +679,7 @@ export const translations: Record<Language, Dictionary> = {
       monthlyChartEmpty: 'أضف معاملات مالية ليظهر الرسم البياني الشهري.',
       income: 'دخل',
       expense: 'مصروف',
+      saving: 'تحويش',
       transactionsTitle: 'سجل المعاملات',
       addTransaction: 'إضافة معاملة',
       formTitle: 'معاملة جديدة',
@@ -1035,14 +1086,34 @@ export const translations: Record<Language, Dictionary> = {
       previousMonth: 'Previous month',
       currentMonth: 'This month',
       nextMonth: 'Next month',
-      thisMonthIncome: 'Month income',
-      thisMonthExpense: 'Month expense',
-      thisMonthBalance: 'Net balance',
+      thisMonthIncome: 'Income',
+      thisMonthExpense: 'Expenses',
+      thisMonthSaved: 'Saved',
+      thisMonthBalance: 'Net',
+      savingsCardTitle: 'Savings',
+      savingsMonthLabel: 'Saved this month',
+      savingsTotalLabel: 'Total saved',
+      savingsGoalSetButton: 'Set savings goal',
+      savingsGoalEditButton: 'Edit goal',
+      savingsGoalEmptyTitle: 'No yearly savings goal set yet',
+      savingsGoalEmptyDescription:
+        'Set a target year and amount to track your progress and monthly pace.',
+      savingsGoalModalTitle: 'Yearly savings goal',
+      savingsGoalYearLabel: 'Year',
+      savingsGoalYearHint: 'Enter year',
+      savingsGoalTargetLabel: 'Target amount',
+      savingsGoalTargetHint: 'Enter target amount',
+      savingsMonthlyTargetLabel: 'Monthly target',
+      savingsYearlyTargetLabel: 'Yearly target',
+      savingsRemainingLabel: 'Remaining',
+      savingsPaceAheadPrefix: 'Ahead of monthly pace by',
+      savingsPaceBehindPrefix: 'Behind monthly pace by',
+      savingsPaceOnTrack: 'Right on monthly pace',
       budgetTitle: 'Monthly spending limit',
       budgetUnsetHint: 'Optional — set a monthly limit to track spending',
       setBudget: 'Set limit',
       editBudget: 'Edit limit',
-      budgetInputHint: 'e.g. 10000 (leave empty to clear)',
+      budgetInputHint: 'Enter monthly limit (leave empty to clear)',
       budgetExceededPrefix: 'Over limit by',
       budgetCategoriesTitle: 'Budget categories',
       addBudgetCategory: 'Add category',
@@ -1050,8 +1121,13 @@ export const translations: Record<Language, Dictionary> = {
       editBudgetCategoryAria: 'Edit budget category',
       deleteBudgetCategoryAria: 'Delete budget category',
       budgetCategoryLabel: 'Category name',
-      budgetCategoryHint: 'e.g. Bills, Food, Savings',
+      budgetCategoryHint: 'Category name',
       budgetCategoryAmountLabel: 'Allocated amount',
+      categoryAllocatedLabel: 'Allocated',
+      categorySpentLabel: 'Spent',
+      categoryRemainingLabel: 'Left',
+      categoryOverLabel: 'Over by',
+      quickAddExpenseAria: 'Quick add expense for this category',
       recurringMonthlyLabel: 'Repeats monthly',
       recurringBadge: 'Monthly',
       editTransaction: 'Edit transaction',
@@ -1061,6 +1137,7 @@ export const translations: Record<Language, Dictionary> = {
       monthlyChartEmpty: 'Add transactions to see your monthly overview chart.',
       income: 'Income',
       expense: 'Expense',
+      saving: 'Saving',
       transactionsTitle: 'Transactions',
       addTransaction: 'Add transaction',
       formTitle: 'New transaction',

@@ -2,7 +2,7 @@ export type Language = 'ar' | 'en';
 export type Theme = 'dark' | 'light';
 export type HabitCadence = 'daily' | 'weekly';
 export type TaskRecurrence = 'once' | 'daily' | 'weekly' | 'monthly';
-export type TransactionType = 'income' | 'expense';
+export type TransactionType = 'income' | 'expense' | 'saving';
 export type MoodScore = 1 | 2 | 3 | 4 | 5;
 export type ListKind = 'books' | 'movies' | 'places' | 'gifts';
 export type KeepStopStartKey = 'keep' | 'stop' | 'start';
@@ -116,6 +116,11 @@ export interface NavigationTarget {
   journalDate?: string;
 }
 
+export interface SavingsGoal {
+  year: number;
+  target: number;
+}
+
 export interface RecoveryBackup {
   savedAt: string;
   data: DashboardData;
@@ -127,6 +132,7 @@ export interface Settings {
   reminderTime: string;
   monthlyBudget?: number;
   budgetCategories?: BudgetCategory[];
+  savingsGoal?: SavingsGoal;
   examNotified?: Record<string, string>;
   lastRecoveryBackup?: RecoveryBackup;
 }

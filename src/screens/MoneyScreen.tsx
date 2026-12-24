@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Layers,
   Pencil,
+  PiggyBank,
   Plus,
   Repeat,
   Trash2,
@@ -17,16 +18,24 @@ import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { MonthlyBarChart } from '../components/MonthlyBarChart';
-import { TransactionForm } from '../components/TransactionForm';
+import { SavingsGoalForm } from '../components/SavingsGoalForm';
+import {
+  TransactionForm,
+  type TransactionFormPrefill,
+} from '../components/TransactionForm';
 import { useDashboard } from '../context/DashboardContext';
 import type { BudgetCategory, Transaction } from '../types';
 import {
   computeBudgetCategorySpending,
   computeCategoryBreakdown,
   computeMonthFinancials,
+  computeMonthlySaved,
   computeMonthlySeries,
+  computeSavingsGoalProgress,
+  computeTotalSaved,
   formatAmount,
   formatShortDate,
+  todayKey,
 } from '../utils/metrics';
 
 export function MoneyScreen() {
@@ -50,13 +59,17 @@ export function MoneyScreen() {
   const [budgetInput, setBudgetInput] = useState(
     data.settings.monthlyBudget ? String(data.settings.monthlyBudget) : ''
   );
+  const [savingsGoalModalOpen, setSavingsGoalModalOpen] = useState(false);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<BudgetCategory | null>(
     null
   );
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
+  const [formPrefill, setFormPrefill] =
+    useState<TransactionFormPrefill | null>(null);
 
+  const today = todayKey();
   const selectedMonthDate = useMemo(
     () => dayjs().startOf('month').add(monthOffset, 'month'),
     [monthOffset]
@@ -68,6 +81,26 @@ export function MoneyScreen() {
   const monthStats = useMemo(
     () => computeMonthFinancials(data.transactions, selectedMonthKey),
     [data.transactions, selectedMonthKey]
+  );
+
+  const monthlySaved = useMemo(
+    () => computeMonthlySaved(data.transactions, selectedMonthKey),
+    [data.transactions, selectedMonthKey]
+  );
+
+  const totalSaved = useMemo(
+    () => computeTotalSaved(data.transactions),
+    [data.transactions]
+  );
+
+  const savingsGoalProgress = useMemo(
+    () =>
+      computeSavingsGoalProgress(
+        data.transactions,
+        data.settings.savingsGoal,
+        today
+      ),
+    [data.transactions, data.settings.savingsGoal, today]
   );
 
   const budgetCategorySpending = useMemo(
@@ -106,6 +139,15 @@ export function MoneyScreen() {
 
   const scrollToForm = () => {
     formSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleQuickExpenseForCategory = (categoryLabel: string) => {
+    setFormPrefill((prev) => ({
+      category: categoryLabel,
+      type: 'expense',
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+    scrollToForm();
   };
 
   const openCreateCategoryModal = () => {
@@ -176,7 +218,7 @@ export function MoneyScreen() {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {t.money.thisMonthIncome}
@@ -197,6 +239,15 @@ export function MoneyScreen() {
 
         <Card>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {t.money.thisMonthSaved}
+          </p>
+          <p className="tabular-nums mt-2 text-2xl font-bold text-sky-600 dark:text-sky-400">
+            {formatAmount(monthStats.saved, lang)}
+          </p>
+        </Card>
+
+        <Card>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {t.money.thisMonthBalance}
           </p>
           <p className="tabular-nums mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
@@ -204,6 +255,120 @@ export function MoneyScreen() {
           </p>
         </Card>
       </div>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <PiggyBank className="h-4 w-4 text-emerald-500" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.money.savingsCardTitle}
+            </h2>
+          </div>
+          {savingsGoalProgress ? (
+            <button
+              type="button"
+              onClick={() => setSavingsGoalModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/50 hover:text-emerald-600 dark:border-[#253244] dark:text-slate-200 dark:hover:text-emerald-400"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>{t.money.savingsGoalEditButton}</span>
+            </button>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t.money.savingsMonthLabel}
+            </p>
+            <p className="tabular-nums mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-400">
+              {formatAmount(monthlySaved, lang)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {t.money.savingsTotalLabel}
+            </p>
+            <p className="tabular-nums mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">
+              {formatAmount(totalSaved, lang)}
+            </p>
+          </div>
+        </div>
+
+        {savingsGoalProgress ? (
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-[#1e2836] dark:bg-[#171f2b]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-semibold text-slate-800 dark:text-slate-100">
+                  {t.money.savingsYearlyTargetLabel} ({savingsGoalProgress.year}
+                  ):{' '}
+                  <span className="tabular-nums">
+                    {formatAmount(savingsGoalProgress.target, lang)}
+                  </span>
+                </span>
+                <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                  {t.money.savingsMonthlyTargetLabel}:{' '}
+                  {formatAmount(savingsGoalProgress.monthlyTarget, lang)}
+                </span>
+              </div>
+              <span className="tabular-nums rounded-md bg-emerald-500/12 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                {savingsGoalProgress.percent}
+                {t.common.percentSymbol}
+              </span>
+            </div>
+
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#1f2a38]">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
+                style={{
+                  width: `${Math.min(100, Math.max(0, savingsGoalProgress.percent))}%`,
+                }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="tabular-nums text-slate-600 dark:text-slate-300">
+                {t.money.savingsRemainingLabel}:{' '}
+                <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                  {formatAmount(savingsGoalProgress.remaining, lang)}
+                </strong>
+              </span>
+              <span
+                className={`tabular-nums font-medium ${
+                  savingsGoalProgress.paceStatus === 'behind'
+                    ? 'text-rose-500 dark:text-rose-400'
+                    : 'text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {savingsGoalProgress.paceStatus === 'on_track'
+                  ? t.money.savingsPaceOnTrack
+                  : savingsGoalProgress.paceStatus === 'ahead'
+                    ? `${t.money.savingsPaceAheadPrefix} ${formatAmount(Math.abs(savingsGoalProgress.paceDiff), lang)}`
+                    : `${t.money.savingsPaceBehindPrefix} ${formatAmount(Math.abs(savingsGoalProgress.paceDiff), lang)}`}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-3.5 dark:border-[#253244]">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                {t.money.savingsGoalEmptyTitle}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {t.money.savingsGoalEmptyDescription}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSavingsGoalModalOpen(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-emerald-600"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{t.money.savingsGoalSetButton}</span>
+            </button>
+          </div>
+        )}
+      </Card>
 
       {budgetCategorySpending.length > 0 ? (
         <Card className="space-y-4">
@@ -225,57 +390,89 @@ export function MoneyScreen() {
           </div>
 
           <ul className="space-y-3">
-            {budgetCategorySpending.map(({ category, spent, percent, exceeded }) => (
-              <li
-                key={category.id}
-                className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1e2836] dark:bg-[#171f2b]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {category.label}
-                    </p>
-                    <p
-                      className={`tabular-nums mt-0.5 text-xs ${
-                        exceeded
-                          ? 'font-medium text-rose-500 dark:text-rose-400'
-                          : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      {formatAmount(spent, lang)} /{' '}
-                      {formatAmount(category.amount, lang)} ({percent}
-                      {t.common.percentSymbol})
-                    </p>
+            {budgetCategorySpending.map(
+              ({ category, spent, remaining, percent, exceeded }) => (
+                <li
+                  key={category.id}
+                  className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-[#1e2836] dark:bg-[#171f2b]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {category.label}
+                      </p>
+                      <div className="tabular-nums mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {t.money.categoryAllocatedLabel}:{' '}
+                          <strong className="font-medium text-slate-800 dark:text-slate-200">
+                            {formatAmount(category.amount, lang)}
+                          </strong>
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          {t.money.categorySpentLabel}:{' '}
+                          <strong className="font-medium text-slate-800 dark:text-slate-200">
+                            {formatAmount(spent, lang)}
+                          </strong>
+                        </span>
+                        <span
+                          className={
+                            exceeded
+                              ? 'font-medium text-rose-500 dark:text-rose-400'
+                              : 'font-medium text-emerald-600 dark:text-emerald-400'
+                          }
+                        >
+                          {exceeded
+                            ? `${t.money.categoryOverLabel} ${formatAmount(Math.abs(remaining), lang)}`
+                            : `${t.money.categoryRemainingLabel}: ${formatAmount(remaining, lang)}`}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleQuickExpenseForCategory(category.label)
+                        }
+                        aria-label={`${t.money.quickAddExpenseAria}: ${category.label}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-500/15 hover:text-emerald-600 dark:hover:text-emerald-400"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditCategoryModal(category)}
+                        aria-label={t.money.editBudgetCategoryAria}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteBudgetCategory(category.id)}
+                        aria-label={t.money.deleteBudgetCategoryAria}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEditCategoryModal(category)}
-                      aria-label={t.money.editBudgetCategoryAria}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteBudgetCategory(category.id)}
-                      aria-label={t.money.deleteBudgetCategoryAria}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                  <div className="flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-[#1f2a38]">
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-300 ${
+                          exceeded ? 'bg-rose-500' : 'bg-emerald-500'
+                        }`}
+                        style={{ width: `${Math.min(100, percent)}%` }}
+                      />
+                    </div>
+                    <span className="tabular-nums text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {percent}
+                      {t.common.percentSymbol}
+                    </span>
                   </div>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#1f2a38]">
-                  <div
-                    className={`h-full rounded-full transition-[width] duration-300 ${
-                      exceeded ? 'bg-rose-500' : 'bg-emerald-500'
-                    }`}
-                    style={{ width: `${Math.min(100, percent)}%` }}
-                  />
-                </div>
-              </li>
-            ))}
+                </li>
+              )
+            )}
           </ul>
         </Card>
       ) : null}
@@ -420,7 +617,7 @@ export function MoneyScreen() {
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             {t.money.formTitle}
           </h2>
-          <TransactionForm onSubmit={addTransaction} />
+          <TransactionForm prefill={formPrefill} onSubmit={addTransaction} />
         </Card>
       </div>
 
@@ -467,6 +664,30 @@ export function MoneyScreen() {
                   const isRecurring = Boolean(
                     tx.recurringMonthly || tx.recurringSourceId
                   );
+                  const typeLabel =
+                    tx.type === 'income'
+                      ? t.money.income
+                      : tx.type === 'saving'
+                        ? t.money.saving
+                        : t.money.expense;
+                  const typeBadgeClass =
+                    tx.type === 'income'
+                      ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                      : tx.type === 'saving'
+                        ? 'bg-sky-500/12 text-sky-600 dark:text-sky-400'
+                        : 'bg-slate-200/80 text-slate-700 dark:bg-[#1e2836] dark:text-slate-300';
+                  const amountColorClass =
+                    tx.type === 'income'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : tx.type === 'saving'
+                        ? 'text-sky-600 dark:text-sky-400'
+                        : 'text-rose-500 dark:text-rose-400';
+                  const amountPrefix =
+                    tx.type === 'income'
+                      ? '+'
+                      : tx.type === 'expense'
+                        ? '-'
+                        : '';
                   return (
                     <tr key={tx.id}>
                       <td className="tabular-nums py-3.5 text-slate-600 dark:text-slate-300">
@@ -488,25 +709,15 @@ export function MoneyScreen() {
                       </td>
                       <td className="py-3.5">
                         <span
-                          className={`inline-block rounded-lg px-2.5 py-0.5 text-xs font-medium ${
-                            tx.type === 'income'
-                              ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                              : 'bg-slate-200/80 text-slate-700 dark:bg-[#1e2836] dark:text-slate-300'
-                          }`}
+                          className={`inline-block rounded-lg px-2.5 py-0.5 text-xs font-medium ${typeBadgeClass}`}
                         >
-                          {tx.type === 'income'
-                            ? t.money.income
-                            : t.money.expense}
+                          {typeLabel}
                         </span>
                       </td>
                       <td
-                        className={`tabular-nums py-3.5 text-end font-semibold ${
-                          tx.type === 'income'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-500 dark:text-rose-400'
-                        }`}
+                        className={`tabular-nums py-3.5 text-end font-semibold ${amountColorClass}`}
                       >
-                        {tx.type === 'income' ? '+' : '-'}
+                        {amountPrefix}
                         {formatAmount(tx.amount, lang)}
                       </td>
                       <td className="py-3.5 text-center">
@@ -537,6 +748,34 @@ export function MoneyScreen() {
           </div>
         )}
       </Card>
+
+      <Modal
+        open={savingsGoalModalOpen}
+        title={t.money.savingsGoalModalTitle}
+        onClose={() => setSavingsGoalModalOpen(false)}
+      >
+        <SavingsGoalForm
+          key={
+            data.settings.savingsGoal
+              ? `${data.settings.savingsGoal.year}-${data.settings.savingsGoal.target}`
+              : 'new-savings-goal'
+          }
+          initial={data.settings.savingsGoal}
+          onSubmit={(goal) => {
+            updateSettings({ savingsGoal: goal });
+            setSavingsGoalModalOpen(false);
+          }}
+          onCancel={() => setSavingsGoalModalOpen(false)}
+          onClear={
+            data.settings.savingsGoal
+              ? () => {
+                  updateSettings({ savingsGoal: undefined });
+                  setSavingsGoalModalOpen(false);
+                }
+              : undefined
+          }
+        />
+      </Modal>
 
       <Modal
         open={categoryModalOpen}

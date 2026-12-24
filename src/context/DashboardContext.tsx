@@ -848,6 +848,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ) {
             delete nextSettings.monthlyBudget;
           }
+          if ('savingsGoal' in patch && !patch.savingsGoal) {
+            delete nextSettings.savingsGoal;
+          }
           return {
             ...prev,
             settings: nextSettings,
@@ -889,6 +892,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             ...prev.settings,
             budgetCategories: [],
           };
+          delete nextSettings.savingsGoal;
           delete nextSettings.examNotified;
           delete nextSettings.lastRecoveryBackup;
           return {
