@@ -50,16 +50,16 @@ export function ReviewScreen() {
         data.habitLogs,
         data.tasks,
         data.goals,
-        currentRange.weekStart,
-        currentRange.weekEnd
+        activeRange.weekStart,
+        activeRange.weekEnd
       ),
     [
       data.habits,
       data.habitLogs,
       data.tasks,
       data.goals,
-      currentRange.weekStart,
-      currentRange.weekEnd,
+      activeRange.weekStart,
+      activeRange.weekEnd,
     ]
   );
 
@@ -102,8 +102,8 @@ export function ReviewScreen() {
     <div className="space-y-6">
       <header>
         <p className="tabular-nums text-sm font-medium text-emerald-600 dark:text-emerald-400">
-          {formatShortDate(currentRange.weekStart, lang)} —{' '}
-          {formatShortDate(currentRange.weekEnd, lang)}
+          {formatShortDate(activeRange.weekStart, lang)} —{' '}
+          {formatShortDate(activeRange.weekEnd, lang)}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
           {t.review.title}

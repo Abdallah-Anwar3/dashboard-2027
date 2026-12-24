@@ -71,11 +71,39 @@ export function computeGoalPercent(goal: Goal): number {
   return Math.min(100, Math.max(0, Math.round((goal.current / goal.target) * 100)));
 }
 
+function mondayOfWeek(d: dayjs.Dayjs): string {
+  const daysSinceMonday = (d.day() + 6) % 7;
+  return d.startOf('day').subtract(daysSinceMonday, 'day').format('YYYY-MM-DD');
+}
+
 export function isTaskDone(task: Task, todayStr: string): boolean {
-  if (task.recurrence === 'once') {
-    return Boolean(task.lastDoneDate);
+  if (!task.lastDoneDate) {
+    return false;
   }
-  return task.lastDoneDate === todayStr;
+  switch (task.recurrence) {
+    case 'once':
+      return true;
+    case 'daily':
+      return task.lastDoneDate === todayStr;
+    case 'weekly':
+      return (
+        mondayOfWeek(dayjs(task.lastDoneDate)) === mondayOfWeek(dayjs(todayStr))
+      );
+    case 'monthly': {
+      const done = dayjs(task.lastDoneDate);
+      const today = dayjs(todayStr);
+      return done.year() === today.year() && done.month() === today.month();
+    }
+  }
+}
+
+export function isTaskOverdue(task: Task, todayStr: string): boolean {
+  if (task.recurrence !== 'once' || task.lastDoneDate || !task.dueDate) {
+    return false;
+  }
+  return dayjs(task.dueDate)
+    .startOf('day')
+    .isBefore(dayjs(todayStr).startOf('day'));
 }
 
 export function getWeekDates(weekOffset: number): string[] {
@@ -112,21 +140,16 @@ export function computeHabitStreak(habit: Habit, logs: HabitLog[]): number {
     return streak;
   }
 
-  const weekKey = (d: dayjs.Dayjs): string => {
-    const daysSinceMonday = (d.day() + 6) % 7;
-    return d.startOf('day').subtract(daysSinceMonday, 'day').format('YYYY-MM-DD');
-  };
-
   const completedWeeks = new Set(
-    Array.from(habitDates).map((dateStr) => weekKey(dayjs(dateStr)))
+    Array.from(habitDates).map((dateStr) => mondayOfWeek(dayjs(dateStr)))
   );
 
   let cursor = dayjs().startOf('day');
-  if (!completedWeeks.has(weekKey(cursor))) {
+  if (!completedWeeks.has(mondayOfWeek(cursor))) {
     cursor = cursor.subtract(7, 'day');
   }
   let streak = 0;
-  while (completedWeeks.has(weekKey(cursor))) {
+  while (completedWeeks.has(mondayOfWeek(cursor))) {
     streak += 1;
     cursor = cursor.subtract(7, 'day');
   }
@@ -138,23 +161,25 @@ export function computeDayCompletionPercent(
   habits: Habit[],
   logs: HabitLog[]
 ): number {
-  if (habits.length === 0) {
+  // Only daily-cadence habits apply to a single day's completion percentage; weekly habits are excluded.
+  const applicableHabits = habits.filter((h) => h.cadence === 'daily');
+  if (applicableHabits.length === 0) {
     return 0;
   }
-  const habitIds = new Set(habits.map((h) => h.id));
+  const habitIds = new Set(applicableHabits.map((h) => h.id));
   const completedCount = new Set(
     logs
       .filter((log) => log.date === dateStr && habitIds.has(log.habitId))
       .map((log) => log.habitId)
   ).size;
 
-  return Math.round((completedCount / habits.length) * 100);
+  return Math.round((completedCount / applicableHabits.length) * 100);
 }
 
 export function getTasksDueToday(tasks: Task[], todayStr: string): Task[] {
   const due = tasks.filter((task) => {
     if (task.recurrence !== 'once') {
-      return true;
+      return !isTaskDone(task, todayStr);
     }
     if (!task.dueDate) {
       return true;

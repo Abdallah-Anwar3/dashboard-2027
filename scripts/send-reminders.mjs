@@ -18,9 +18,29 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const messaging = getMessaging(app);
 
+const now = new Date();
 const today = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Africa/Cairo',
-}).format(new Date());
+}).format(now);
+const currentCairoHour = Number(
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Cairo',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(now)
+);
+
+function parseReminderHour(reminderTime) {
+  if (typeof reminderTime !== 'string') {
+    return null;
+  }
+  const match = /^(\d{1,2}):\d{2}$/.exec(reminderTime.trim());
+  if (!match) {
+    return null;
+  }
+  const hour = Number(match[1]);
+  return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : null;
+}
 
 function buildReminderMessage(pendingNames) {
   const total = pendingNames.length;
@@ -42,6 +62,11 @@ async function processUser(uid) {
     }
 
     const data = mainSnap.data() ?? {};
+    const reminderHour = parseReminderHour(data.settings?.reminderTime ?? '09:00');
+    if (reminderHour === null || reminderHour !== currentCairoHour) {
+      return;
+    }
+
     const habits = Array.isArray(data.habits) ? data.habits : [];
     const habitLogs = Array.isArray(data.habitLogs) ? data.habitLogs : [];
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];

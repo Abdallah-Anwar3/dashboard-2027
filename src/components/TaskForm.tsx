@@ -24,7 +24,7 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
     onSubmit({
       title: title.trim(),
       recurrence,
-      dueDate: dueDate || undefined,
+      dueDate: recurrence === 'once' ? dueDate || undefined : undefined,
     });
   };
 
@@ -47,7 +47,11 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div
+        className={`grid grid-cols-1 gap-4 ${
+          recurrence === 'once' ? 'sm:grid-cols-2' : ''
+        }`}
+      >
         <div>
           <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
             {t.today.taskRecurrenceLabel}
@@ -65,17 +69,19 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
           </select>
         </div>
 
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
-            {t.today.taskDueDateLabel} ({t.common.optional})
-          </label>
-          <input
-            type="date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            className={`${inputClass} tabular-nums`}
-          />
-        </div>
+        {recurrence === 'once' ? (
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+              {t.today.taskDueDateLabel} ({t.common.optional})
+            </label>
+            <input
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="flex items-center justify-end gap-3 pt-2">
