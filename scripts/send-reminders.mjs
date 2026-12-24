@@ -42,13 +42,29 @@ function parseReminderHour(reminderTime) {
   return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : null;
 }
 
-function mondayOfWeek(dateStr) {
+function parseUtcDate(dateStr) {
   const parts = String(dateStr).split('-').map(Number);
   if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n))) {
-    return '';
+    return null;
   }
   const [year, month, day] = parts;
-  const date = new Date(Date.UTC(year, month - 1, day));
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+function diffCalendarDays(targetDateStr, fromDateStr) {
+  const target = parseUtcDate(targetDateStr);
+  const from = parseUtcDate(fromDateStr);
+  if (!target || !from) {
+    return null;
+  }
+  return Math.round((target.getTime() - from.getTime()) / 86400000);
+}
+
+function mondayOfWeek(dateStr) {
+  const date = parseUtcDate(dateStr);
+  if (!date) {
+    return '';
+  }
   const daysSinceMonday = (date.getUTCDay() + 6) % 7;
   date.setUTCDate(date.getUTCDate() - daysSinceMonday);
   return date.toISOString().slice(0, 10);
@@ -97,6 +113,16 @@ function buildReminderMessage(pendingNames) {
   };
 }
 
+function buildExamReminderMessage(subject, daysAway) {
+  return {
+    title: 'لوحة 2027',
+    body:
+      daysAway === 1
+        ? `تذكير: امتحان ${subject} بكرة`
+        : `تذكير: امتحان ${subject} بعد يومين`,
+  };
+}
+
 async function processUser(uid) {
   try {
     const mainSnap = await db.doc(`users/${uid}/dashboard/main`).get();
@@ -113,6 +139,7 @@ async function processUser(uid) {
     const habits = Array.isArray(data.habits) ? data.habits : [];
     const habitLogs = Array.isArray(data.habitLogs) ? data.habitLogs : [];
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    const studyPlan = Array.isArray(data.studyPlan) ? data.studyPlan : [];
 
     const currentWeekMonday = mondayOfWeek(today);
 
@@ -164,7 +191,31 @@ async function processUser(uid) {
       ...pendingHabits.map((habit) => habit.name),
     ].filter((name) => typeof name === 'string' && name.trim().length > 0);
 
-    if (pendingNames.length === 0) {
+    const examNotifications = [];
+    for (const block of studyPlan) {
+      if (
+        !block ||
+        typeof block.subject !== 'string' ||
+        block.subject.trim().length === 0 ||
+        typeof block.examDate !== 'string'
+      ) {
+        continue;
+      }
+      const daysAway = diffCalendarDays(block.examDate, today);
+      if (daysAway === 2 || daysAway === 1) {
+        examNotifications.push(
+          buildExamReminderMessage(block.subject.trim(), daysAway)
+        );
+      }
+    }
+
+    const messagesToSend = [];
+    if (pendingNames.length > 0) {
+      messagesToSend.push(buildReminderMessage(pendingNames));
+    }
+    messagesToSend.push(...examNotifications);
+
+    if (messagesToSend.length === 0) {
       return;
     }
 
@@ -174,39 +225,41 @@ async function processUser(uid) {
       return;
     }
 
-    const { title, body } = buildReminderMessage(pendingNames);
+    const staleTokens = new Set();
 
-    const response = await messaging.sendEachForMulticast({
-      tokens,
-      notification: { title, body },
-      data: { url: '/' },
-      webpush: {
-        fcmOptions: {
-          link: '/',
+    for (const { title, body } of messagesToSend) {
+      const response = await messaging.sendEachForMulticast({
+        tokens,
+        notification: { title, body },
+        data: { url: '/' },
+        webpush: {
+          fcmOptions: {
+            link: '/',
+          },
         },
-      },
-    });
+      });
 
-    console.log(
-      `User ${uid}: sent ${response.successCount}/${tokens.length} notifications`
-    );
+      console.log(
+        `User ${uid}: sent ${response.successCount}/${tokens.length} notifications`
+      );
 
-    const staleDeletes = [];
-    response.responses.forEach((res, index) => {
-      if (
-        !res.success &&
-        res.error?.code === 'messaging/registration-token-not-registered'
-      ) {
-        const staleToken = tokens[index];
-        staleDeletes.push(
+      response.responses.forEach((res, index) => {
+        if (
+          !res.success &&
+          res.error?.code === 'messaging/registration-token-not-registered'
+        ) {
+          staleTokens.add(tokens[index]);
+        }
+      });
+    }
+
+    if (staleTokens.size > 0) {
+      await Promise.all(
+        Array.from(staleTokens).map((staleToken) =>
           db.doc(`users/${uid}/pushTokens/${staleToken}`).delete()
-        );
-      }
-    });
-
-    if (staleDeletes.length > 0) {
-      await Promise.all(staleDeletes);
-      console.log(`User ${uid}: deleted ${staleDeletes.length} stale token(s)`);
+        )
+      );
+      console.log(`User ${uid}: deleted ${staleTokens.size} stale token(s)`);
     }
   } catch (error) {
     console.error(`Failed processing user ${uid}:`, error);

@@ -26,6 +26,8 @@ export function TaskForm({
   const [dueDate, setDueDate] = useState(
     initial ? (initial.dueDate ?? '') : todayKey()
   );
+  const [startTime, setStartTime] = useState(initial?.startTime ?? '');
+  const [endTime, setEndTime] = useState(initial?.endTime ?? '');
   const [goalId, setGoalId] = useState(
     initial?.goalId ?? defaultGoalId ?? ''
   );
@@ -39,6 +41,8 @@ export function TaskForm({
       title: title.trim(),
       recurrence,
       dueDate: recurrence === 'once' ? dueDate || undefined : undefined,
+      startTime: recurrence === 'once' ? startTime || undefined : undefined,
+      endTime: recurrence === 'once' ? endTime || undefined : undefined,
       goalId: goalId || undefined,
       ...(initial?.lastDoneDate ? { lastDoneDate: initial.lastDoneDate } : {}),
     });
@@ -99,6 +103,41 @@ export function TaskForm({
           </div>
         ) : null}
       </div>
+
+      {recurrence === 'once' ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="task-start-time"
+              className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+            >
+              {t.today.taskStartTimeLabel} ({t.common.optional})
+            </label>
+            <input
+              id="task-start-time"
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="task-end-time"
+              className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+            >
+              {t.today.taskEndTimeLabel} ({t.common.optional})
+            </label>
+            <input
+              id="task-end-time"
+              type="time"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+        </div>
+      ) : null}
 
       <div>
         <label

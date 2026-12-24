@@ -12,6 +12,7 @@ import type {
   MoodScore,
   Review,
   ScreenId,
+  StudyPlanBlock,
   Task,
   Transaction,
 } from '../types';
@@ -217,13 +218,31 @@ export function computeDayCompletionPercent(
   return Math.round((completed / total) * 100);
 }
 
+export function formatTaskTimeRange(
+  startTime?: string,
+  endTime?: string
+): string | null {
+  const start = startTime?.trim();
+  const end = endTime?.trim();
+  if (start && end) {
+    return `${start}–${end}`;
+  }
+  if (start) {
+    return start;
+  }
+  if (end) {
+    return end;
+  }
+  return null;
+}
+
 export function getTasksDueToday(tasks: Task[], todayStr: string): Task[] {
   const due = tasks.filter((task) => {
     if (task.recurrence !== 'once') {
       return true;
     }
     if (!task.dueDate) {
-      return true;
+      return false;
     }
     return task.dueDate <= todayStr;
   });
@@ -235,13 +254,43 @@ export function getTasksDueToday(tasks: Task[], todayStr: string): Task[] {
       return aDone ? 1 : -1;
     }
     if (a.dueDate && b.dueDate) {
-      return a.dueDate.localeCompare(b.dueDate);
+      const dateCmp = a.dueDate.localeCompare(b.dueDate);
+      if (dateCmp !== 0) {
+        return dateCmp;
+      }
     }
-    if (a.dueDate) {
+    if (a.dueDate && !b.dueDate) {
       return -1;
     }
-    if (b.dueDate) {
+    if (!a.dueDate && b.dueDate) {
       return 1;
+    }
+    if (a.startTime && b.startTime) {
+      return a.startTime.localeCompare(b.startTime);
+    }
+    if (a.startTime) {
+      return -1;
+    }
+    if (b.startTime) {
+      return 1;
+    }
+    return 0;
+  });
+}
+
+export function getOpenTasksWithoutDueDate(
+  tasks: Task[],
+  todayStr: string
+): Task[] {
+  const open = tasks.filter(
+    (task) => task.recurrence === 'once' && !task.dueDate
+  );
+
+  return [...open].sort((a, b) => {
+    const aDone = isTaskDone(a, todayStr);
+    const bDone = isTaskDone(b, todayStr);
+    if (aDone !== bDone) {
+      return aDone ? 1 : -1;
     }
     return 0;
   });
@@ -406,6 +455,8 @@ export interface CommitmentItem {
   title: string;
   dueDate: string;
   daysLeft: number;
+  startTime?: string;
+  endTime?: string;
 }
 
 export function computeCommitments(
@@ -428,6 +479,8 @@ export function computeCommitments(
         title: task.title,
         dueDate: task.dueDate,
         daysLeft,
+        startTime: task.startTime,
+        endTime: task.endTime,
       });
     }
   }
@@ -449,6 +502,58 @@ export function computeCommitments(
   }
 
   return items.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+export function sortStudyPlan(
+  studyPlan: StudyPlanBlock[] | undefined
+): StudyPlanBlock[] {
+  if (!studyPlan || studyPlan.length === 0) {
+    return [];
+  }
+  return [...studyPlan].sort((a, b) => {
+    const startCmp = a.startDate.localeCompare(b.startDate);
+    if (startCmp !== 0) {
+      return startCmp;
+    }
+    return a.examDate.localeCompare(b.examDate);
+  });
+}
+
+export function getStudyBlockForDate(
+  studyPlan: StudyPlanBlock[] | undefined,
+  dateStr: string
+): { block: StudyPlanBlock; daysUntilExam: number } | null {
+  const sorted = sortStudyPlan(studyPlan);
+  const block = sorted.find(
+    (item) => item.startDate <= dateStr && dateStr <= item.endDate
+  );
+  if (!block) {
+    return null;
+  }
+  const daysUntilExam = dayjs(block.examDate)
+    .startOf('day')
+    .diff(dayjs(dateStr).startOf('day'), 'day');
+  return { block, daysUntilExam };
+}
+
+export function getNearestUpcomingExam(
+  studyPlan: StudyPlanBlock[] | undefined,
+  todayStr: string
+): { block: StudyPlanBlock; daysLeft: number } | null {
+  if (!studyPlan || studyPlan.length === 0) {
+    return null;
+  }
+  const upcoming = [...studyPlan]
+    .filter((item) => item.examDate >= todayStr)
+    .sort((a, b) => a.examDate.localeCompare(b.examDate));
+  const nearest = upcoming[0];
+  if (!nearest) {
+    return null;
+  }
+  const daysLeft = dayjs(nearest.examDate)
+    .startOf('day')
+    .diff(dayjs(todayStr).startOf('day'), 'day');
+  return { block: nearest, daysLeft };
 }
 
 export interface ReviewAutoFillSuggestions {

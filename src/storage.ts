@@ -1,9 +1,51 @@
-import type { DashboardData, Review, Task } from './types';
+import type { DashboardData, Review, StudyPlanBlock, Task } from './types';
 
 export const STORAGE_KEY = 'life_dashboard_2027_v1';
 export const OWNER_UID_STORAGE_KEY = 'life_dashboard_2027_uid';
 export const REVIEW_BANNER_DISMISSED_KEY =
   'life_dashboard_2027_review_banner_dismissed';
+
+export const DEFAULT_STUDY_PLAN: StudyPlanBlock[] = [
+  {
+    id: 'study-data-analysis',
+    subject: 'تحليل البيانات',
+    startDate: '2026-12-24',
+    endDate: '2026-12-26',
+    examDate: '2026-12-27',
+  },
+  {
+    id: 'study-forecasting',
+    subject: 'تقنيات التنبؤ',
+    startDate: '2026-12-27',
+    endDate: '2026-12-29',
+    examDate: '2026-12-30',
+  },
+  {
+    id: 'study-dynamical-systems',
+    subject: 'النظم الديناميكية',
+    startDate: '2026-12-30',
+    endDate: '2027-01-02',
+    examDate: '2027-01-03',
+  },
+  {
+    id: 'study-computational-intelligence',
+    subject: 'الذكاء الحسابي',
+    startDate: '2027-01-03',
+    endDate: '2027-01-09',
+    examDate: '2027-01-10',
+  },
+  {
+    id: 'study-stochastic-methods',
+    subject: 'الطرق العشوائية',
+    startDate: '2027-01-10',
+    endDate: '2027-01-12',
+    examDate: '2027-01-13',
+  },
+];
+
+export function createDefaultStudyPlan(): StudyPlanBlock[] {
+  return DEFAULT_STUDY_PLAN.map((block) => ({ ...block }));
+}
 
 export function hasDashboardContent(data: DashboardData): boolean {
   return (
@@ -61,6 +103,7 @@ export function createInitialData(): DashboardData {
     habits: [],
     habitLogs: [],
     tasks: [],
+    studyPlan: createDefaultStudyPlan(),
     transactions: [],
     journal: [],
     reviews: [],
@@ -115,7 +158,42 @@ function migrateTask(raw: unknown): Task | null {
     migrated.goalId = raw.goalId;
   }
 
+  if (typeof raw.startTime === 'string' && raw.startTime.length > 0) {
+    migrated.startTime = raw.startTime;
+  }
+
+  if (typeof raw.endTime === 'string' && raw.endTime.length > 0) {
+    migrated.endTime = raw.endTime;
+  }
+
   return migrated;
+}
+
+function sanitizeStudyPlanBlock(raw: unknown): StudyPlanBlock | null {
+  if (!isObject(raw)) {
+    return null;
+  }
+  if (
+    typeof raw.id !== 'string' ||
+    raw.id.trim().length === 0 ||
+    typeof raw.subject !== 'string' ||
+    raw.subject.trim().length === 0 ||
+    typeof raw.startDate !== 'string' ||
+    raw.startDate.trim().length === 0 ||
+    typeof raw.endDate !== 'string' ||
+    raw.endDate.trim().length === 0 ||
+    typeof raw.examDate !== 'string' ||
+    raw.examDate.trim().length === 0
+  ) {
+    return null;
+  }
+  return {
+    id: raw.id,
+    subject: raw.subject,
+    startDate: raw.startDate,
+    endDate: raw.endDate,
+    examDate: raw.examDate,
+  };
 }
 
 function sanitizeReview(raw: unknown): Review | null {
@@ -181,6 +259,12 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
     .map(migrateTask)
     .filter((task): task is Task => task !== null);
 
+  const studyPlan = Array.isArray(raw.studyPlan)
+    ? raw.studyPlan
+        .map(sanitizeStudyPlanBlock)
+        .filter((block): block is StudyPlanBlock => block !== null)
+    : [];
+
   const reviews = Array.isArray(raw.reviews)
     ? raw.reviews
         .map(sanitizeReview)
@@ -193,6 +277,7 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
     habits: raw.habits,
     habitLogs: raw.habitLogs,
     tasks,
+    studyPlan,
     transactions: raw.transactions,
     journal: raw.journal,
     reviews,

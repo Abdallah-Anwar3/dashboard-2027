@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
+import dayjs from 'dayjs';
 import {
+  BookOpen,
   Calendar,
+  GraduationCap,
   ListPlus,
   Minus,
   Pencil,
@@ -13,26 +16,48 @@ import { EmptyState } from '../components/EmptyState';
 import { GoalForm } from '../components/GoalForm';
 import { Modal } from '../components/Modal';
 import { ProgressRing } from '../components/ProgressRing';
+import { StudyPlanForm } from '../components/StudyPlanForm';
 import { TaskForm } from '../components/TaskForm';
 import { useDashboard } from '../context/DashboardContext';
-import type { Goal, Task } from '../types';
+import type { Goal, StudyPlanBlock, Task } from '../types';
 import {
   computeGoalPercent,
   computeYear2027Metrics,
   formatShortDate,
   isTaskDone,
+  sortStudyPlan,
   todayKey,
 } from '../utils/metrics';
 
 export function YearScreen() {
-  const { data, t, addGoal, updateGoal, deleteGoal, addTask, toggleTask } =
-    useDashboard();
+  const {
+    data,
+    t,
+    addGoal,
+    updateGoal,
+    deleteGoal,
+    addTask,
+    toggleTask,
+    addStudyBlock,
+    updateStudyBlock,
+    deleteStudyBlock,
+    seedDefaultStudyPlan,
+  } = useDashboard();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [taskModalGoalId, setTaskModalGoalId] = useState<string | null>(null);
+  const [studyModalOpen, setStudyModalOpen] = useState(false);
+  const [editingStudyBlock, setEditingStudyBlock] =
+    useState<StudyPlanBlock | null>(null);
 
   const today = todayKey();
+  const lang = data.settings.lang;
   const metrics = useMemo(() => computeYear2027Metrics(), []);
+
+  const sortedStudyPlan = useMemo(
+    () => sortStudyPlan(data.studyPlan),
+    [data.studyPlan]
+  );
 
   const openTasksByGoal = useMemo(() => {
     const map = new Map<string, Task[]>();
@@ -58,6 +83,16 @@ export function YearScreen() {
   const openEditModal = (goal: Goal) => {
     setEditingGoal(goal);
     setModalOpen(true);
+  };
+
+  const openCreateStudyModal = () => {
+    setEditingStudyBlock(null);
+    setStudyModalOpen(true);
+  };
+
+  const openEditStudyModal = (block: StudyPlanBlock) => {
+    setEditingStudyBlock(block);
+    setStudyModalOpen(true);
   };
 
   const handleStep = (goal: Goal, delta: number) => {
@@ -125,6 +160,146 @@ export function YearScreen() {
           </p>
         </Card>
       </div>
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-emerald-500" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.studyPlan.timelineTitle}
+            </h2>
+            {sortedStudyPlan.length > 0 ? (
+              <span className="tabular-nums rounded-md bg-emerald-500/12 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {sortedStudyPlan.length}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {sortedStudyPlan.length === 0 ? (
+              <button
+                type="button"
+                onClick={seedDefaultStudyPlan}
+                className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-200 dark:hover:bg-[#1a2330]"
+              >
+                {t.studyPlan.loadDefaultPlan}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={openCreateStudyModal}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/50 hover:text-emerald-600 dark:border-[#253244] dark:text-slate-200 dark:hover:text-emerald-400"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{t.studyPlan.addBlock}</span>
+            </button>
+          </div>
+        </div>
+
+        {sortedStudyPlan.length === 0 ? (
+          <EmptyState
+            icon={<GraduationCap className="h-5 w-5" />}
+            title={t.studyPlan.emptyTitle}
+            description={t.studyPlan.emptyDescription}
+            actionLabel={t.studyPlan.addBlock}
+            onAction={openCreateStudyModal}
+          />
+        ) : (
+          <ol className="relative space-y-3 border-s-2 border-slate-200 ps-5 dark:border-[#1e2836]">
+            {sortedStudyPlan.map((block) => {
+              const isCurrent =
+                block.startDate <= today && today <= block.endDate;
+              const isPast = block.examDate < today;
+              const daysUntilExam = dayjs(block.examDate)
+                .startOf('day')
+                .diff(dayjs(today).startOf('day'), 'day');
+
+              return (
+                <li
+                  key={block.id}
+                  className={`relative rounded-xl border px-4 py-3 transition ${
+                    isCurrent
+                      ? 'border-emerald-500/40 bg-emerald-500/8'
+                      : 'border-slate-200 bg-slate-50/70 dark:border-[#1e2836] dark:bg-[#171f2b]'
+                  }`}
+                >
+                  <span
+                    className={`absolute -start-[27px] top-4 h-3 w-3 rounded-full border-2 ${
+                      isCurrent
+                        ? 'border-emerald-500 bg-emerald-500'
+                        : isPast
+                          ? 'border-slate-300 bg-slate-200 dark:border-[#2a384b] dark:bg-[#1e2836]'
+                          : 'border-emerald-500 bg-white dark:bg-[#121821]'
+                    }`}
+                  />
+
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p
+                          className={`text-sm font-semibold ${
+                            isPast
+                              ? 'text-slate-400 line-through dark:text-slate-500'
+                              : 'text-slate-900 dark:text-slate-100'
+                          }`}
+                        >
+                          {block.subject}
+                        </p>
+                        {isCurrent ? (
+                          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                            {t.studyPlan.activeBadge}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="tabular-nums inline-flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {formatShortDate(block.startDate, lang)} —{' '}
+                          {formatShortDate(block.endDate, lang)}
+                        </span>
+                        <span className="tabular-nums inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+                          <GraduationCap className="h-3.5 w-3.5 text-emerald-500" />
+                          {t.studyPlan.examDateShort}:{' '}
+                          {formatShortDate(block.examDate, lang)}
+                          {!isPast ? (
+                            <span className="text-emerald-600 dark:text-emerald-400">
+                              (
+                              {daysUntilExam === 0
+                                ? t.studyPlan.examTodayShort
+                                : `${daysUntilExam} ${t.today.commitmentsDayUnit}`}
+                              )
+                            </span>
+                          ) : null}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditStudyModal(block)}
+                        aria-label={t.studyPlan.editBlockAria}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteStudyBlock(block.id)}
+                        aria-label={t.studyPlan.deleteBlockAria}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </Card>
 
       {data.goals.length === 0 ? (
         <EmptyState
@@ -196,7 +371,7 @@ export function YearScreen() {
                         <span className="ms-2 inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                           <Calendar className="h-3.5 w-3.5" />
                           <span className="tabular-nums">
-                            {formatShortDate(goal.deadline, data.settings.lang)}
+                            {formatShortDate(goal.deadline, lang)}
                           </span>
                         </span>
                       ) : null}
@@ -256,10 +431,7 @@ export function YearScreen() {
                             </span>
                             {task.dueDate ? (
                               <span className="tabular-nums shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
-                                {formatShortDate(
-                                  task.dueDate,
-                                  data.settings.lang
-                                )}
+                                {formatShortDate(task.dueDate, lang)}
                               </span>
                             ) : null}
                           </button>
@@ -312,6 +484,42 @@ export function YearScreen() {
             setTaskModalGoalId(null);
           }}
           onCancel={() => setTaskModalGoalId(null)}
+        />
+      </Modal>
+
+      <Modal
+        open={studyModalOpen}
+        title={editingStudyBlock ? t.studyPlan.editBlock : t.studyPlan.addBlock}
+        onClose={() => {
+          setStudyModalOpen(false);
+          setEditingStudyBlock(null);
+        }}
+      >
+        <StudyPlanForm
+          key={editingStudyBlock?.id ?? 'new-study-block'}
+          initial={editingStudyBlock ?? undefined}
+          onSubmit={(blockData) => {
+            if (editingStudyBlock) {
+              updateStudyBlock({ ...blockData, id: editingStudyBlock.id });
+            } else {
+              addStudyBlock(blockData);
+            }
+            setStudyModalOpen(false);
+            setEditingStudyBlock(null);
+          }}
+          onCancel={() => {
+            setStudyModalOpen(false);
+            setEditingStudyBlock(null);
+          }}
+          onDelete={
+            editingStudyBlock
+              ? () => {
+                  deleteStudyBlock(editingStudyBlock.id);
+                  setStudyModalOpen(false);
+                  setEditingStudyBlock(null);
+                }
+              : undefined
+          }
         />
       </Modal>
     </div>

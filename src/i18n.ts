@@ -43,8 +43,11 @@ export interface Dictionary {
     taskTitleHint: string;
     taskRecurrenceLabel: string;
     taskDueDateLabel: string;
+    taskStartTimeLabel: string;
+    taskEndTimeLabel: string;
     taskGoalLabel: string;
     taskNoGoal: string;
+    openTasksTitle: string;
     recurrence: Record<TaskRecurrence, string>;
     habitsTitle: string;
     emptyHabitsTitle: string;
@@ -81,6 +84,32 @@ export interface Dictionary {
     dayCloseNoTomorrowTask: string;
     dayCloseSave: string;
     dayCloseSaved: string;
+  };
+  studyPlan: {
+    timelineTitle: string;
+    addBlock: string;
+    editBlock: string;
+    editBlockAria: string;
+    deleteBlockAria: string;
+    loadDefaultPlan: string;
+    subjectLabel: string;
+    subjectHint: string;
+    startDateLabel: string;
+    endDateLabel: string;
+    examDateLabel: string;
+    examDateShort: string;
+    activeBadge: string;
+    todayStripPrefix: string;
+    todayStripSeparator: string;
+    daysRemainingPrefix: string;
+    daySingular: string;
+    daysPlural: string;
+    untilExamSuffix: string;
+    examToday: string;
+    examTodayShort: string;
+    nextExamTitle: string;
+    emptyTitle: string;
+    emptyDescription: string;
   };
   search: {
     buttonLabel: string;
@@ -369,8 +398,11 @@ export const translations: Record<Language, Dictionary> = {
       taskTitleHint: 'اكتب المهمة بوضوح',
       taskRecurrenceLabel: 'التكرار',
       taskDueDateLabel: 'تاريخ الاستحقاق',
+      taskStartTimeLabel: 'وقت البداية',
+      taskEndTimeLabel: 'وقت النهاية',
       taskGoalLabel: 'الهدف',
       taskNoGoal: 'بدون هدف',
+      openTasksTitle: 'مهام مفتوحة',
       recurrence: {
         once: 'مرة واحدة',
         daily: 'يومي',
@@ -412,6 +444,32 @@ export const translations: Record<Language, Dictionary> = {
       dayCloseNoTomorrowTask: 'لا توجد مهام مفتوحة لبكرة',
       dayCloseSave: 'حفظ قفل اليوم',
       dayCloseSaved: 'تم الحفظ',
+    },
+    studyPlan: {
+      timelineTitle: 'خطة المذاكرة والامتحانات',
+      addBlock: 'إضافة مادة',
+      editBlock: 'تعديل المادة',
+      editBlockAria: 'تعديل المادة',
+      deleteBlockAria: 'حذف المادة',
+      loadDefaultPlan: 'تحميل جدول الامتحانات',
+      subjectLabel: 'اسم المادة',
+      subjectHint: 'مثال: تحليل البيانات',
+      startDateLabel: 'تاريخ البداية',
+      endDateLabel: 'تاريخ النهاية',
+      examDateLabel: 'تاريخ الامتحان',
+      examDateShort: 'الامتحان',
+      activeBadge: 'قيد المذاكرة',
+      todayStripPrefix: 'النهاردة:',
+      todayStripSeparator: '،',
+      daysRemainingPrefix: 'فاضل',
+      daySingular: 'يوم',
+      daysPlural: 'أيام',
+      untilExamSuffix: 'للامتحان',
+      examToday: 'الامتحان النهاردة',
+      examTodayShort: 'اليوم',
+      nextExamTitle: 'أقرب امتحان قادم',
+      emptyTitle: 'لا توجد مواد في خطة المذاكرة',
+      emptyDescription: 'أضف موادك ومواعيد امتحاناتها لمتابعة العد التنازلي يومياً.',
     },
     search: {
       buttonLabel: 'بحث',
@@ -740,8 +798,11 @@ export const translations: Record<Language, Dictionary> = {
       taskTitleHint: 'Write a clear, actionable task',
       taskRecurrenceLabel: 'Recurrence',
       taskDueDateLabel: 'Due date',
+      taskStartTimeLabel: 'Start time',
+      taskEndTimeLabel: 'End time',
       taskGoalLabel: 'Goal',
       taskNoGoal: 'No goal',
+      openTasksTitle: 'Open tasks',
       recurrence: {
         once: 'Once',
         daily: 'Daily',
@@ -783,6 +844,32 @@ export const translations: Record<Language, Dictionary> = {
       dayCloseNoTomorrowTask: 'No open tasks for tomorrow',
       dayCloseSave: 'Save day close',
       dayCloseSaved: 'Saved',
+    },
+    studyPlan: {
+      timelineTitle: 'Study & exam plan',
+      addBlock: 'Add subject',
+      editBlock: 'Edit subject',
+      editBlockAria: 'Edit subject',
+      deleteBlockAria: 'Delete subject',
+      loadDefaultPlan: 'Load default schedule',
+      subjectLabel: 'Subject',
+      subjectHint: 'e.g. Data Analysis',
+      startDateLabel: 'Start date',
+      endDateLabel: 'End date',
+      examDateLabel: 'Exam date',
+      examDateShort: 'Exam',
+      activeBadge: 'Studying now',
+      todayStripPrefix: 'Today:',
+      todayStripSeparator: ' —',
+      daysRemainingPrefix: '',
+      daySingular: 'day',
+      daysPlural: 'days',
+      untilExamSuffix: 'until exam',
+      examToday: 'exam is today',
+      examTodayShort: 'Today',
+      nextExamTitle: 'Next upcoming exam',
+      emptyTitle: 'No study blocks scheduled',
+      emptyDescription: 'Add your subjects and exam dates to track your daily countdown.',
     },
     search: {
       buttonLabel: 'Search',

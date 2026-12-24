@@ -22,6 +22,7 @@ import {
   type NotificationStatus,
 } from '../messaging';
 import {
+  createDefaultStudyPlan,
   createInitialData,
   hasDashboardContent,
   loadDashboardData,
@@ -39,6 +40,7 @@ import type {
   ListItem,
   Review,
   Settings,
+  StudyPlanBlock,
   Task,
   Transaction,
 } from '../types';
@@ -80,6 +82,10 @@ interface DashboardContextValue {
   updateTask: (task: Task) => void;
   toggleTask: (id: string) => void;
   deleteTask: (id: string) => void;
+  addStudyBlock: (block: Omit<StudyPlanBlock, 'id'>) => void;
+  updateStudyBlock: (block: StudyPlanBlock) => void;
+  deleteStudyBlock: (id: string) => void;
+  seedDefaultStudyPlan: () => void;
   addTransaction: (tx: Omit<Transaction, 'id'>) => void;
   deleteTransaction: (id: string) => void;
   upsertJournalEntry: (entry: JournalEntry) => void;
@@ -596,6 +602,28 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ...prev,
           tasks: prev.tasks.filter((task) => task.id !== id),
         })),
+      addStudyBlock: (block) =>
+        setData((prev) => ({
+          ...prev,
+          studyPlan: [...(prev.studyPlan ?? []), { ...block, id: createId() }],
+        })),
+      updateStudyBlock: (block) =>
+        setData((prev) => ({
+          ...prev,
+          studyPlan: (prev.studyPlan ?? []).map((item) =>
+            item.id === block.id ? block : item
+          ),
+        })),
+      deleteStudyBlock: (id) =>
+        setData((prev) => ({
+          ...prev,
+          studyPlan: (prev.studyPlan ?? []).filter((item) => item.id !== id),
+        })),
+      seedDefaultStudyPlan: () =>
+        setData((prev) => ({
+          ...prev,
+          studyPlan: createDefaultStudyPlan(),
+        })),
       addTransaction: (tx) =>
         setData((prev) => ({
           ...prev,
@@ -721,6 +749,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       clearAllData: () => {
         setData((prev) => ({
           ...createInitialData(),
+          studyPlan: [],
           settings: prev.settings,
         }));
       },

@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import dayjs from 'dayjs';
 import {
+  BookOpen,
   Check,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
+  Clock,
+  GraduationCap,
   ListChecks,
   Moon,
   Pencil,
@@ -16,13 +21,14 @@ import {
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
+import { StudyPlanForm } from '../components/StudyPlanForm';
 import { TaskForm } from '../components/TaskForm';
 import { useDashboard } from '../context/DashboardContext';
 import {
   loadReviewBannerDismissedDate,
   saveReviewBannerDismissedDate,
 } from '../storage';
-import type { MoodScore, ScreenId, Task } from '../types';
+import type { MoodScore, ScreenId, StudyPlanBlock, Task } from '../types';
 import {
   computeCommitments,
   computeDailyHabitCounts,
@@ -31,8 +37,12 @@ import {
   extractDayCloseLine,
   formatLongDate,
   formatShortDate,
+  formatTaskTimeRange,
   getFirstOpenTaskForDate,
+  getNearestUpcomingExam,
+  getOpenTasksWithoutDueDate,
   getReviewWeekRange,
+  getStudyBlockForDate,
   getTasksDueToday,
   isFriday,
   isTaskDone,
@@ -56,6 +66,9 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     updateTask,
     toggleTask,
     deleteTask,
+    addStudyBlock,
+    updateStudyBlock,
+    deleteStudyBlock,
     toggleHabitLog,
     upsertJournalEntry,
   } = useDashboard();
@@ -65,7 +78,11 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [studyModalOpen, setStudyModalOpen] = useState(false);
+  const [editingStudyBlock, setEditingStudyBlock] =
+    useState<StudyPlanBlock | null>(null);
   const [showAllTasks, setShowAllTasks] = useState(false);
+  const [openTasksExpanded, setOpenTasksExpanded] = useState(false);
   const [showAllCommitments, setShowAllCommitments] = useState(false);
   const [dismissedDate, setDismissedDate] = useState<string | null>(() =>
     loadReviewBannerDismissedDate()
@@ -82,6 +99,26 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
   const handleDismissBanner = () => {
     saveReviewBannerDismissedDate(today);
     setDismissedDate(today);
+  };
+
+  const todayStudy = useMemo(
+    () => getStudyBlockForDate(data.studyPlan, today),
+    [data.studyPlan, today]
+  );
+
+  const nearestExam = useMemo(
+    () => getNearestUpcomingExam(data.studyPlan, today),
+    [data.studyPlan, today]
+  );
+
+  const openCreateStudyModal = () => {
+    setEditingStudyBlock(null);
+    setStudyModalOpen(true);
+  };
+
+  const openEditStudyModal = (block: StudyPlanBlock) => {
+    setEditingStudyBlock(block);
+    setStudyModalOpen(true);
   };
 
   const existingTodayJournal = useMemo(
@@ -131,6 +168,11 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     [data.tasks, today]
   );
   const visibleTasks = showAllTasks ? dueTasks : dueTasks.slice(0, 3);
+
+  const openUndatedTasks = useMemo(
+    () => getOpenTasksWithoutDueDate(data.tasks, today),
+    [data.tasks, today]
+  );
 
   const goalMap = useMemo(
     () => new Map(data.goals.map((goal) => [goal.id, goal])),
@@ -270,6 +312,80 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
         </button>
       </header>
 
+      {todayStudy ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <BookOpen className="h-4 w-4" />
+            </div>
+            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+              {t.studyPlan.todayStripPrefix} {todayStudy.block.subject}
+              {t.studyPlan.todayStripSeparator}{' '}
+              {todayStudy.daysUntilExam <= 0
+                ? t.studyPlan.examToday
+                : [
+                    t.studyPlan.daysRemainingPrefix,
+                    String(todayStudy.daysUntilExam),
+                    todayStudy.daysUntilExam === 1
+                      ? t.studyPlan.daySingular
+                      : t.studyPlan.daysPlural,
+                    t.studyPlan.untilExamSuffix,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => openEditStudyModal(todayStudy.block)}
+              aria-label={t.studyPlan.editBlockAria}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-emerald-500/15 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={openCreateStudyModal}
+              aria-label={t.studyPlan.addBlock}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-emerald-500/15 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {nearestExam ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-[#1e2836] dark:bg-[#121821]">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+              <GraduationCap className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {t.studyPlan.nextExamTitle}
+              </p>
+              <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {nearestExam.block.subject}{' '}
+                <span className="tabular-nums font-normal text-slate-500 dark:text-slate-400">
+                  · {formatShortDate(nearestExam.block.examDate, lang)}
+                </span>
+              </p>
+            </div>
+          </div>
+          <span className="tabular-nums shrink-0 rounded-xl bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            {nearestExam.daysLeft === 0
+              ? t.studyPlan.examTodayShort
+              : `${nearestExam.daysLeft} ${
+                  nearestExam.daysLeft === 1
+                    ? t.studyPlan.daySingular
+                    : t.studyPlan.daysPlural
+                }`}
+          </span>
+        </div>
+      ) : null}
+
       {commitments.length > 0 ? (
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -292,6 +408,10 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
           <ul className="space-y-2.5">
             {visibleCommitments.map((item) => {
               const isOverdue = item.daysLeft < 0;
+              const timeRange =
+                item.kind === 'task'
+                  ? formatTaskTimeRange(item.startTime, item.endTime)
+                  : null;
               return (
                 <li key={`${item.kind}-${item.id}`}>
                   <button
@@ -310,9 +430,17 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                         <Target className="h-4 w-4 shrink-0 text-emerald-500" />
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                          {item.title}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                            {item.title}
+                          </p>
+                          {timeRange ? (
+                            <span className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300">
+                              <Clock className="h-3 w-3" />
+                              {timeRange}
+                            </span>
+                          ) : null}
+                        </div>
                         <p className="tabular-nums mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           {item.kind === 'task'
                             ? t.today.commitmentsTaskBadge
@@ -375,6 +503,10 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
               const linkedGoal = task.goalId
                 ? goalMap.get(task.goalId)
                 : undefined;
+              const timeRange = formatTaskTimeRange(
+                task.startTime,
+                task.endTime
+              );
               return (
                 <li
                   key={task.id}
@@ -405,6 +537,12 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                         >
                           {task.title}
                         </p>
+                        {timeRange ? (
+                          <span className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300">
+                            <Clock className="h-3 w-3" />
+                            {timeRange}
+                          </span>
+                        ) : null}
                         {overdue ? (
                           <span className="rounded-md bg-rose-500/12 px-2 py-0.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
                             {t.today.overdueBadge}
@@ -453,6 +591,116 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
           </ul>
         )}
       </Card>
+
+      {openUndatedTasks.length > 0 ? (
+        <Card className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setOpenTasksExpanded((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-3 text-start"
+          >
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t.today.openTasksTitle}
+              </h2>
+              <span className="tabular-nums rounded-md bg-emerald-500/12 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {openUndatedTasks.length}
+              </span>
+            </div>
+            <span className="text-slate-400">
+              {openTasksExpanded ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </span>
+          </button>
+
+          {openTasksExpanded ? (
+            <ul className="space-y-2.5 pt-1">
+              {openUndatedTasks.map((task) => {
+                const done = isTaskDone(task, today);
+                const linkedGoal = task.goalId
+                  ? goalMap.get(task.goalId)
+                  : undefined;
+                const timeRange = formatTaskTimeRange(
+                  task.startTime,
+                  task.endTime
+                );
+                return (
+                  <li
+                    key={task.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(task.id)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-start"
+                    >
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
+                          done
+                            ? 'border-emerald-500 bg-emerald-500 text-white'
+                            : 'border-slate-400 dark:border-slate-500'
+                        }`}
+                      >
+                        {done ? <Check className="h-3.5 w-3.5" /> : null}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p
+                            className={`text-sm font-medium ${
+                              done
+                                ? 'text-slate-400 line-through dark:text-slate-500'
+                                : 'text-slate-900 dark:text-slate-100'
+                            }`}
+                          >
+                            {task.title}
+                          </p>
+                          {timeRange ? (
+                            <span className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300">
+                              <Clock className="h-3 w-3" />
+                              {timeRange}
+                            </span>
+                          ) : null}
+                        </div>
+                        {linkedGoal ? (
+                          <div className="mt-1 flex items-center">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                              <Target className="h-3 w-3" />
+                              <span className="max-w-[160px] truncate">
+                                {linkedGoal.title}
+                              </span>
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditTaskModal(task)}
+                        aria-label={t.today.editTaskAria}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteTask(task.id)}
+                        aria-label={t.common.delete}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-rose-500 dark:hover:bg-[#232f40]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </Card>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="space-y-4">
@@ -720,6 +968,41 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
             setTaskModalOpen(false);
             setEditingTask(null);
           }}
+        />
+      </Modal>
+      <Modal
+        open={studyModalOpen}
+        title={editingStudyBlock ? t.studyPlan.editBlock : t.studyPlan.addBlock}
+        onClose={() => {
+          setStudyModalOpen(false);
+          setEditingStudyBlock(null);
+        }}
+      >
+        <StudyPlanForm
+          key={editingStudyBlock?.id ?? 'new-study-block'}
+          initial={editingStudyBlock ?? undefined}
+          onSubmit={(blockData) => {
+            if (editingStudyBlock) {
+              updateStudyBlock({ ...blockData, id: editingStudyBlock.id });
+            } else {
+              addStudyBlock(blockData);
+            }
+            setStudyModalOpen(false);
+            setEditingStudyBlock(null);
+          }}
+          onCancel={() => {
+            setStudyModalOpen(false);
+            setEditingStudyBlock(null);
+          }}
+          onDelete={
+            editingStudyBlock
+              ? () => {
+                  deleteStudyBlock(editingStudyBlock.id);
+                  setStudyModalOpen(false);
+                  setEditingStudyBlock(null);
+                }
+              : undefined
+          }
         />
       </Modal>
     </div>

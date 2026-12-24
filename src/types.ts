@@ -48,7 +48,17 @@ export interface Task {
   recurrence: TaskRecurrence;
   lastDoneDate?: string;
   dueDate?: string;
+  startTime?: string;
+  endTime?: string;
   goalId?: string;
+}
+
+export interface StudyPlanBlock {
+  id: string;
+  subject: string;
+  startDate: string;
+  endDate: string;
+  examDate: string;
 }
 
 export interface Transaction {
@@ -107,6 +117,7 @@ export interface DashboardData {
   habits: Habit[];
   habitLogs: HabitLog[];
   tasks: Task[];
+  studyPlan?: StudyPlanBlock[];
   transactions: Transaction[];
   journal: JournalEntry[];
   reviews: Review[];
