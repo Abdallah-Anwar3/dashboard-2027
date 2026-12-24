@@ -58,6 +58,15 @@ export interface Dictionary {
     fridayBannerTitle: string;
     fridayBannerCta: string;
     fridayBannerDismissAria: string;
+    commitmentsTitle: string;
+    commitmentsShowAll: string;
+    commitmentsShowLess: string;
+    commitmentsOverduePrefix: string;
+    commitmentsDueToday: string;
+    commitmentsDaysLeftPrefix: string;
+    commitmentsDayUnit: string;
+    commitmentsTaskBadge: string;
+    commitmentsGoalBadge: string;
   };
   year2027: {
     title: string;
@@ -168,6 +177,7 @@ export interface Dictionary {
     noMovedGoals: string;
     formTitle: string;
     editingWeekPrefix: string;
+    autoFillButton: string;
     movedLabel: string;
     stalledLabel: string;
     nextLabel: string;
@@ -323,6 +333,15 @@ export const translations: Record<Language, Dictionary> = {
       fridayBannerTitle: 'النهارده الجمعة — وقت المراجعة الأسبوعية',
       fridayBannerCta: 'ابدأ المراجعة',
       fridayBannerDismissAria: 'إخفاء التنبيه اليوم',
+      commitmentsTitle: 'المطلوب خلاصه',
+      commitmentsShowAll: 'عرض الكل',
+      commitmentsShowLess: 'عرض أقل',
+      commitmentsOverduePrefix: 'متأخر',
+      commitmentsDueToday: 'اليوم',
+      commitmentsDaysLeftPrefix: 'باقي',
+      commitmentsDayUnit: 'يوم',
+      commitmentsTaskBadge: 'مهمة',
+      commitmentsGoalBadge: 'هدف',
     },
     year2027: {
       title: 'أهداف 2027',
@@ -439,6 +458,7 @@ export const translations: Record<Language, Dictionary> = {
       noMovedGoals: 'مفيش أهداف اتحركت الأسبوع ده لسه.',
       formTitle: 'مراجعة هذا الأسبوع',
       editingWeekPrefix: 'تعديل مراجعة أسبوع',
+      autoFillButton: 'املأ تلقائي',
       movedLabel: 'إيه اللي اتحرك؟',
       stalledLabel: 'إيه اللي وقف؟',
       nextLabel: 'أول حاجة الأسبوع الجاي',
@@ -627,6 +647,15 @@ export const translations: Record<Language, Dictionary> = {
       fridayBannerTitle: "It's Friday — time for your weekly review",
       fridayBannerCta: 'Start review',
       fridayBannerDismissAria: 'Dismiss for today',
+      commitmentsTitle: 'Due soon',
+      commitmentsShowAll: 'Show all',
+      commitmentsShowLess: 'Show less',
+      commitmentsOverduePrefix: 'Overdue',
+      commitmentsDueToday: 'Today',
+      commitmentsDaysLeftPrefix: 'In',
+      commitmentsDayUnit: 'd',
+      commitmentsTaskBadge: 'Task',
+      commitmentsGoalBadge: 'Goal',
     },
     year2027: {
       title: '2027 Goals',
@@ -743,6 +772,7 @@ export const translations: Record<Language, Dictionary> = {
       noMovedGoals: 'No goals moved yet this week.',
       formTitle: "This week's review",
       editingWeekPrefix: 'Editing week of',
+      autoFillButton: 'Auto-fill',
       movedLabel: 'What moved forward?',
       stalledLabel: 'What stalled?',
       nextLabel: 'First priority next week',

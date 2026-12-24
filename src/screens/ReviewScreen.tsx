@@ -1,16 +1,27 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import dayjs from 'dayjs';
-import { ClipboardCheck, Pencil, Target } from 'lucide-react';
+import { ClipboardCheck, Pencil, Sparkles, Target } from 'lucide-react';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { useDashboard } from '../context/DashboardContext';
 import type { Review } from '../types';
 import {
   computeGoalPercent,
+  computeReviewAutoFill,
   computeWeeklyReviewSummary,
   formatShortDate,
   getReviewWeekRange,
 } from '../utils/metrics';
+
+function appendSuggestion(current: string, suggestion: string): string {
+  if (!suggestion.trim()) {
+    return current;
+  }
+  if (!current.trim()) {
+    return suggestion;
+  }
+  return `${current.trimEnd()}\n${suggestion}`;
+}
 
 export function ReviewScreen() {
   const { data, t, upsertReview } = useDashboard();
@@ -68,6 +79,20 @@ export function ReviewScreen() {
       [...data.reviews].sort((a, b) => b.weekStart.localeCompare(a.weekStart)),
     [data.reviews]
   );
+
+  const handleAutoFill = () => {
+    const suggestions = computeReviewAutoFill(
+      data.habits,
+      data.habitLogs,
+      data.tasks,
+      summary,
+      activeRange.weekStart,
+      activeRange.weekEnd
+    );
+    setMoved((prev) => appendSuggestion(prev, suggestions.moved));
+    setStalled((prev) => appendSuggestion(prev, suggestions.stalled));
+    setNext((prev) => appendSuggestion(prev, suggestions.next));
+  };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -205,6 +230,14 @@ export function ReviewScreen() {
                   {t.review.savedNotice}
                 </span>
               ) : null}
+              <button
+                type="button"
+                onClick={handleAutoFill}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-[#253244] dark:text-slate-200 dark:hover:bg-[#1a2330]"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                <span>{t.review.autoFillButton}</span>
+              </button>
               {activeWeekStart !== currentRange.weekStart ? (
                 <button
                   type="button"

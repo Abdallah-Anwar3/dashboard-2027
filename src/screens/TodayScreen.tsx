@@ -21,6 +21,7 @@ import {
 } from '../storage';
 import type { MoodScore, ScreenId } from '../types';
 import {
+  computeCommitments,
   computeDayCompletionPercent,
   computeGoalPercent,
   formatLongDate,
@@ -30,6 +31,7 @@ import {
   isFriday,
   isTaskDone,
   todayKey,
+  type CommitmentItem,
 } from '../utils/metrics';
 
 interface TodayScreenProps {
@@ -54,6 +56,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [showAllTasks, setShowAllTasks] = useState(false);
+  const [showAllCommitments, setShowAllCommitments] = useState(false);
   const [dismissedDate, setDismissedDate] = useState<string | null>(() =>
     loadReviewBannerDismissedDate()
   );
@@ -88,6 +91,24 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     setJournalText(existingTodayJournal?.text ?? '');
     setJournalMood(existingTodayJournal?.mood ?? 4);
   }, [existingTodayJournal]);
+
+  const commitments = useMemo(
+    () => computeCommitments(data.tasks, data.goals, today),
+    [data.tasks, data.goals, today]
+  );
+  const visibleCommitments = showAllCommitments
+    ? commitments
+    : commitments.slice(0, 4);
+
+  const formatCommitmentBadge = (item: CommitmentItem): string => {
+    if (item.daysLeft < 0) {
+      return `${t.today.commitmentsOverduePrefix} ${Math.abs(item.daysLeft)} ${t.today.commitmentsDayUnit}`;
+    }
+    if (item.daysLeft === 0) {
+      return t.today.commitmentsDueToday;
+    }
+    return `${t.today.commitmentsDaysLeftPrefix} ${item.daysLeft} ${t.today.commitmentsDayUnit}`;
+  };
 
   const dueTasks = useMemo(
     () => getTasksDueToday(data.tasks, today),
@@ -174,6 +195,74 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
           <span>{t.today.addTask}</span>
         </button>
       </header>
+
+      {commitments.length > 0 ? (
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.today.commitmentsTitle}
+            </h2>
+            {commitments.length > 4 ? (
+              <button
+                type="button"
+                onClick={() => setShowAllCommitments((prev) => !prev)}
+                className="text-xs font-medium text-emerald-600 transition hover:text-emerald-500 dark:text-emerald-400"
+              >
+                {showAllCommitments
+                  ? t.today.commitmentsShowLess
+                  : t.today.commitmentsShowAll}
+              </button>
+            ) : null}
+          </div>
+
+          <ul className="space-y-2.5">
+            {visibleCommitments.map((item) => {
+              const isOverdue = item.daysLeft < 0;
+              return (
+                <li key={`${item.kind}-${item.id}`}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      item.kind === 'task'
+                        ? toggleTask(item.id)
+                        : onNavigate('year2027')
+                    }
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-start transition hover:border-slate-300 dark:border-[#1e2836] dark:bg-[#171f2b] dark:hover:border-[#2a384b]"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      {item.kind === 'task' ? (
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-400 dark:border-slate-500" />
+                      ) : (
+                        <Target className="h-4 w-4 shrink-0 text-emerald-500" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {item.title}
+                        </p>
+                        <p className="tabular-nums mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          {item.kind === 'task'
+                            ? t.today.commitmentsTaskBadge
+                            : t.today.commitmentsGoalBadge}{' '}
+                          · {formatShortDate(item.dueDate, lang)}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`tabular-nums shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium ${
+                        isOverdue
+                          ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                          : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      {formatCommitmentBadge(item)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      ) : null}
 
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

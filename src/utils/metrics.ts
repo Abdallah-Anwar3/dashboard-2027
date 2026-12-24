@@ -356,6 +356,129 @@ export function computeWeeklyReviewSummary(
   };
 }
 
+export interface CommitmentItem {
+  id: string;
+  kind: 'task' | 'goal';
+  title: string;
+  dueDate: string;
+  daysLeft: number;
+}
+
+export function computeCommitments(
+  tasks: Task[],
+  goals: Goal[],
+  todayStr: string
+): CommitmentItem[] {
+  const today = dayjs(todayStr).startOf('day');
+  const items: CommitmentItem[] = [];
+
+  for (const task of tasks) {
+    if (task.recurrence !== 'once' || task.lastDoneDate || !task.dueDate) {
+      continue;
+    }
+    const daysLeft = dayjs(task.dueDate).startOf('day').diff(today, 'day');
+    if (daysLeft <= 7) {
+      items.push({
+        id: task.id,
+        kind: 'task',
+        title: task.title,
+        dueDate: task.dueDate,
+        daysLeft,
+      });
+    }
+  }
+
+  for (const goal of goals) {
+    if (!goal.deadline || computeGoalPercent(goal) >= 100) {
+      continue;
+    }
+    const daysLeft = dayjs(goal.deadline).startOf('day').diff(today, 'day');
+    if (daysLeft <= 30) {
+      items.push({
+        id: goal.id,
+        kind: 'goal',
+        title: goal.title,
+        dueDate: goal.deadline,
+        daysLeft,
+      });
+    }
+  }
+
+  return items.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+export interface ReviewAutoFillSuggestions {
+  moved: string;
+  stalled: string;
+  next: string;
+}
+
+export function computeReviewAutoFill(
+  habits: Habit[],
+  habitLogs: HabitLog[],
+  tasks: Task[],
+  summary: WeeklyReviewSummary,
+  weekStart: string,
+  weekEnd: string
+): ReviewAutoFillSuggestions {
+  const moved = summary.movedGoals.map((goal) => goal.title).join('\n');
+
+  const stalledHabits = habits.filter((habit) => {
+    const loggedDays = new Set(
+      habitLogs
+        .filter(
+          (log) =>
+            log.habitId === habit.id &&
+            log.date >= weekStart &&
+            log.date <= weekEnd
+        )
+        .map((log) => log.date)
+    ).size;
+
+    const possible = habit.cadence === 'daily' ? 7 : 1;
+    const completed = habit.cadence === 'daily' ? loggedDays : loggedDays > 0 ? 1 : 0;
+    return completed / possible < 0.5;
+  });
+  const stalled = stalledHabits.map((habit) => habit.name).join('\n');
+
+  const nextWeekStart = dayjs(weekEnd).add(1, 'day').format('YYYY-MM-DD');
+  const nextWeekEnd = dayjs(weekEnd).add(7, 'day').format('YYYY-MM-DD');
+
+  const openNextWeekTasks = tasks
+    .filter((task) => {
+      if (task.recurrence === 'once') {
+        if (task.lastDoneDate) {
+          return false;
+        }
+        return !task.dueDate || task.dueDate <= nextWeekEnd;
+      }
+      return !isTaskDone(task, nextWeekStart);
+    })
+    .sort((a, b) => {
+      if (a.dueDate && b.dueDate) {
+        return a.dueDate.localeCompare(b.dueDate);
+      }
+      if (a.dueDate) {
+        return -1;
+      }
+      if (b.dueDate) {
+        return 1;
+      }
+      if (a.recurrence === 'once' && b.recurrence !== 'once') {
+        return -1;
+      }
+      if (a.recurrence !== 'once' && b.recurrence === 'once') {
+        return 1;
+      }
+      return 0;
+    })
+    .slice(0, 3);
+
+  const next = openNextWeekTasks.map((task) => task.title).join('\n');
+
+  return { moved, stalled, next };
+}
+
 export function formatAmount(amount: number, lang: Language): string {
   return new Intl.NumberFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', {
     maximumFractionDigits: 2,
