@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import dayjs from 'dayjs';
 import {
+  BellRing,
   BookOpen,
   Check,
   CheckSquare,
@@ -25,7 +26,9 @@ import { StudyPlanForm } from '../components/StudyPlanForm';
 import { TaskForm } from '../components/TaskForm';
 import { useDashboard } from '../context/DashboardContext';
 import {
+  loadDismissedExamBanners,
   loadReviewBannerDismissedDate,
+  saveDismissedExamBanners,
   saveReviewBannerDismissedDate,
 } from '../storage';
 import type { MoodScore, ScreenId, StudyPlanBlock, Task } from '../types';
@@ -34,6 +37,7 @@ import {
   computeDailyHabitCounts,
   computeDayCompletionPercent,
   computeGoalPercent,
+  examReminderDedupeKey,
   extractDayCloseLine,
   formatLongDate,
   formatShortDate,
@@ -44,10 +48,10 @@ import {
   getReviewWeekRange,
   getStudyBlockForDate,
   getTasksDueToday,
+  getUpcomingExamReminders,
   isFriday,
   isTaskDone,
   isTaskOverdue,
-  todayKey,
   upsertDayCloseLine,
   type CommitmentItem,
 } from '../utils/metrics';
@@ -73,7 +77,16 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     upsertJournalEntry,
   } = useDashboard();
 
-  const today = todayKey();
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(new Date());
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const today = dayjs(now).format('YYYY-MM-DD');
   const lang = data.settings.lang;
 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
@@ -86,6 +99,9 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
   const [showAllCommitments, setShowAllCommitments] = useState(false);
   const [dismissedDate, setDismissedDate] = useState<string | null>(() =>
     loadReviewBannerDismissedDate()
+  );
+  const [dismissedExamBanners, setDismissedExamBanners] = useState<string[]>(
+    () => loadDismissedExamBanners()
   );
 
   const currentWeekStart = useMemo(() => getReviewWeekRange().weekStart, []);
@@ -101,14 +117,38 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
     setDismissedDate(today);
   };
 
+  const handleDismissExamBanner = (key: string) => {
+    setDismissedExamBanners((prev) => {
+      if (prev.includes(key)) {
+        return prev;
+      }
+      const next = [...prev, key];
+      saveDismissedExamBanners(next);
+      return next;
+    });
+  };
+
+  const hasStudyPlan = (data.studyPlan?.length ?? 0) > 0;
+
   const todayStudy = useMemo(
     () => getStudyBlockForDate(data.studyPlan, today),
     [data.studyPlan, today]
   );
 
   const nearestExam = useMemo(
-    () => getNearestUpcomingExam(data.studyPlan, today),
-    [data.studyPlan, today]
+    () => getNearestUpcomingExam(data.studyPlan, now),
+    [data.studyPlan, now]
+  );
+
+  const visibleExamReminders = useMemo(
+    () =>
+      getUpcomingExamReminders(data.studyPlan, today).filter(
+        ({ block, daysLeft }) =>
+          !dismissedExamBanners.includes(
+            examReminderDedupeKey(block.id, daysLeft, today)
+          )
+      ),
+    [data.studyPlan, today, dismissedExamBanners]
   );
 
   const openCreateStudyModal = () => {
@@ -292,6 +332,56 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
         </div>
       ) : null}
 
+      {visibleExamReminders.map(({ block, daysLeft }) => {
+        const bannerKey = examReminderDedupeKey(block.id, daysLeft, today);
+        const examTimeRange = formatTaskTimeRange(
+          block.examStartTime,
+          block.examEndTime
+        );
+        return (
+          <div
+            key={bannerKey}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3.5"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <BellRing className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  {daysLeft === 1
+                    ? t.studyPlan.examTomorrow
+                    : t.studyPlan.examInTwoDays}
+                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <span>{block.subject}</span>
+                  <span className="tabular-nums text-xs font-normal text-slate-600 dark:text-slate-300">
+                    · {formatShortDate(block.examDate, lang)}
+                  </span>
+                  {examTimeRange ? (
+                    <span
+                      dir="ltr"
+                      className="tabular-nums inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200"
+                    >
+                      <Clock className="h-3 w-3" />
+                      {examTimeRange}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleDismissExamBanner(bannerKey)}
+              aria-label={t.studyPlan.dismissReminderAria}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-amber-500/15 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        );
+      })}
+
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-medium text-emerald-600 dark:text-emerald-400">
@@ -311,6 +401,32 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
           <span>{t.today.addTask}</span>
         </button>
       </header>
+
+      {!hasStudyPlan ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 py-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+              <BookOpen className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t.studyPlan.timelineTitle}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t.studyPlan.todayEmptySubtitle}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openCreateStudyModal}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-emerald-600"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>{t.studyPlan.addFirstBlock}</span>
+          </button>
+        </Card>
+      ) : null}
 
       {todayStudy ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
@@ -357,33 +473,84 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
       ) : null}
 
       {nearestExam ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-[#1e2836] dark:bg-[#121821]">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-              <GraduationCap className="h-4 w-4" />
+        <Card className="flex flex-wrap items-center justify-between gap-4 py-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+              <GraduationCap className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {t.studyPlan.nextExamTitle}
               </p>
-              <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {nearestExam.block.subject}{' '}
-                <span className="tabular-nums font-normal text-slate-500 dark:text-slate-400">
-                  · {formatShortDate(nearestExam.block.examDate, lang)}
-                </span>
+              <p className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">
+                {nearestExam.block.subject}
               </p>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <span className="tabular-nums">
+                  {formatShortDate(nearestExam.block.examDate, lang)}
+                </span>
+                {formatTaskTimeRange(
+                  nearestExam.block.examStartTime,
+                  nearestExam.block.examEndTime
+                ) ? (
+                  <span
+                    dir="ltr"
+                    className="tabular-nums inline-flex items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300"
+                  >
+                    <Clock className="h-3 w-3" />
+                    {formatTaskTimeRange(
+                      nearestExam.block.examStartTime,
+                      nearestExam.block.examEndTime
+                    )}
+                  </span>
+                ) : null}
+              </div>
             </div>
           </div>
-          <span className="tabular-nums shrink-0 rounded-xl bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-            {nearestExam.daysLeft === 0
-              ? t.studyPlan.examTodayShort
-              : `${nearestExam.daysLeft} ${
-                  nearestExam.daysLeft === 1
-                    ? t.studyPlan.daySingular
-                    : t.studyPlan.daysPlural
-                }`}
-          </span>
-        </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {nearestExam.daysLeft === 0 && !nearestExam.hasStartTime ? (
+              <span className="rounded-xl bg-emerald-500/12 px-3 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {t.studyPlan.examTodayShort}
+              </span>
+            ) : nearestExam.days === 0 && nearestExam.hours === 0 ? (
+              <span className="rounded-xl bg-emerald-500/12 px-3 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                {t.studyPlan.lessThanHour}
+              </span>
+            ) : (
+              <div className="flex items-center gap-2">
+                <div className="rounded-xl bg-emerald-500/12 px-3 py-1.5 text-center">
+                  <p className="tabular-nums text-base font-bold leading-tight text-emerald-600 dark:text-emerald-400">
+                    {nearestExam.days}
+                  </p>
+                  <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    {nearestExam.days === 1
+                      ? t.studyPlan.daySingular
+                      : t.studyPlan.daysPlural}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-100 px-3 py-1.5 text-center dark:bg-[#171f2b]">
+                  <p className="tabular-nums text-base font-bold leading-tight text-slate-900 dark:text-slate-100">
+                    {nearestExam.hours}
+                  </p>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {nearestExam.hours === 1
+                      ? t.studyPlan.hourSingular
+                      : t.studyPlan.hoursPlural}
+                  </p>
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => openEditStudyModal(nearestExam.block)}
+              aria-label={t.studyPlan.editBlockAria}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200 hover:text-slate-800 dark:hover:bg-[#232f40] dark:hover:text-slate-100"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+          </div>
+        </Card>
       ) : null}
 
       {commitments.length > 0 ? (
@@ -435,7 +602,10 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                             {item.title}
                           </p>
                           {timeRange ? (
-                            <span className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300">
+                            <span
+                              dir="ltr"
+                              className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300"
+                            >
                               <Clock className="h-3 w-3" />
                               {timeRange}
                             </span>
@@ -538,7 +708,10 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                           {task.title}
                         </p>
                         {timeRange ? (
-                          <span className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300">
+                          <span
+                            dir="ltr"
+                            className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300"
+                          >
                             <Clock className="h-3 w-3" />
                             {timeRange}
                           </span>
@@ -658,7 +831,10 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
                             {task.title}
                           </p>
                           {timeRange ? (
-                            <span className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300">
+                            <span
+                              dir="ltr"
+                              className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300"
+                            >
                               <Clock className="h-3 w-3" />
                               {timeRange}
                             </span>
@@ -910,11 +1086,29 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {t.today.dayCloseTomorrowLabel}
             </p>
-            <p className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">
-              {tomorrowFirstTask
-                ? tomorrowFirstTask.title
-                : t.today.dayCloseNoTomorrowTask}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                {tomorrowFirstTask
+                  ? tomorrowFirstTask.title
+                  : t.today.dayCloseNoTomorrowTask}
+              </p>
+              {tomorrowFirstTask &&
+              formatTaskTimeRange(
+                tomorrowFirstTask.startTime,
+                tomorrowFirstTask.endTime
+              ) ? (
+                <span
+                  dir="ltr"
+                  className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300"
+                >
+                  <Clock className="h-3 w-3" />
+                  {formatTaskTimeRange(
+                    tomorrowFirstTask.startTime,
+                    tomorrowFirstTask.endTime
+                  )}
+                </span>
+              ) : null}
+            </div>
           </div>
 
           <div className="space-y-1.5">

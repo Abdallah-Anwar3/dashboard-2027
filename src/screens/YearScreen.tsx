@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import {
   BookOpen,
   Calendar,
+  Clock,
   GraduationCap,
   ListPlus,
   Minus,
@@ -24,6 +25,7 @@ import {
   computeGoalPercent,
   computeYear2027Metrics,
   formatShortDate,
+  formatTaskTimeRange,
   isTaskDone,
   sortStudyPlan,
   todayKey,
@@ -170,19 +172,21 @@ export function YearScreen() {
         </Card>
       </div>
 
-      {sortedStudyPlan.length > 0 ? (
-        <Card className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-emerald-500" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                {t.studyPlan.timelineTitle}
-              </h2>
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-emerald-500" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {t.studyPlan.timelineTitle}
+            </h2>
+            {sortedStudyPlan.length > 0 ? (
               <span className="tabular-nums rounded-md bg-emerald-500/12 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                 {sortedStudyPlan.length}
               </span>
-            </div>
+            ) : null}
+          </div>
 
+          {sortedStudyPlan.length > 0 ? (
             <button
               type="button"
               onClick={openCreateStudyModal}
@@ -191,8 +195,18 @@ export function YearScreen() {
               <Plus className="h-3.5 w-3.5" />
               <span>{t.studyPlan.addBlock}</span>
             </button>
-          </div>
+          ) : null}
+        </div>
 
+        {sortedStudyPlan.length === 0 ? (
+          <EmptyState
+            icon={<BookOpen className="h-5 w-5" />}
+            title={t.studyPlan.emptyTitle}
+            description={t.studyPlan.emptyDescription}
+            actionLabel={t.studyPlan.addFirstBlock}
+            onAction={openCreateStudyModal}
+          />
+        ) : (
           <ol className="relative space-y-3 border-s-2 border-slate-200 ps-5 dark:border-[#1e2836]">
             {sortedStudyPlan.map((block) => {
               const isCurrent =
@@ -201,6 +215,10 @@ export function YearScreen() {
               const daysUntilExam = dayjs(block.examDate)
                 .startOf('day')
                 .diff(dayjs(today).startOf('day'), 'day');
+              const examTimeRange = formatTaskTimeRange(
+                block.examStartTime,
+                block.examEndTime
+              );
 
               return (
                 <li
@@ -260,6 +278,15 @@ export function YearScreen() {
                             </span>
                           ) : null}
                         </span>
+                        {examTimeRange ? (
+                          <span
+                            dir="ltr"
+                            className="tabular-nums inline-flex items-center gap-1 rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300"
+                          >
+                            <Clock className="h-3 w-3" />
+                            {examTimeRange}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 
@@ -286,8 +313,8 @@ export function YearScreen() {
               );
             })}
           </ol>
-        </Card>
-      ) : null}
+        )}
+      </Card>
 
       {data.goals.length === 0 ? (
         <EmptyState
@@ -405,26 +432,41 @@ export function YearScreen() {
                       </span>
                     </div>
                     <ul className="space-y-1.5">
-                      {visibleTasks.map((task) => (
-                        <li key={task.id}>
-                          <button
-                            type="button"
-                            onClick={() => toggleTask(task.id)}
-                            aria-label={`${t.year2027.toggleTaskAria}: ${task.title}`}
-                            className="flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-start text-xs font-medium text-slate-800 transition hover:border-emerald-500/40 dark:border-[#1e2836] dark:bg-[#171f2b] dark:text-slate-100"
-                          >
-                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-slate-400 dark:border-slate-500" />
-                            <span className="min-w-0 flex-1 truncate">
-                              {task.title}
-                            </span>
-                            {task.dueDate ? (
-                              <span className="tabular-nums shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
-                                {formatShortDate(task.dueDate, lang)}
+                      {visibleTasks.map((task) => {
+                        const timeRange = formatTaskTimeRange(
+                          task.startTime,
+                          task.endTime
+                        );
+                        return (
+                          <li key={task.id}>
+                            <button
+                              type="button"
+                              onClick={() => toggleTask(task.id)}
+                              aria-label={`${t.year2027.toggleTaskAria}: ${task.title}`}
+                              className="flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-start text-xs font-medium text-slate-800 transition hover:border-emerald-500/40 dark:border-[#1e2836] dark:bg-[#171f2b] dark:text-slate-100"
+                            >
+                              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-slate-400 dark:border-slate-500" />
+                              <span className="min-w-0 flex-1 truncate">
+                                {task.title}
                               </span>
-                            ) : null}
-                          </button>
-                        </li>
-                      ))}
+                              {timeRange ? (
+                                <span
+                                  dir="ltr"
+                                  className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 dark:bg-[#232f40] dark:text-slate-300"
+                                >
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {timeRange}
+                                </span>
+                              ) : null}
+                              {task.dueDate ? (
+                                <span className="tabular-nums shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
+                                  {formatShortDate(task.dueDate, lang)}
+                                </span>
+                              ) : null}
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
                     {extraTasksCount > 0 ? (
                       <p className="tabular-nums mt-2 text-xs text-slate-500 dark:text-slate-400">

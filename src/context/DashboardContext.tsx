@@ -44,6 +44,7 @@ import type {
   Task,
   Transaction,
 } from '../types';
+import { notifyDueExamReminders } from '../utils/examNotifications';
 import {
   createId,
   generateMonthlyRecurringTransactions,
@@ -147,6 +148,70 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const hydratedUidRef = useRef<string | null>(null);
   const lastSyncedJsonRef = useRef<string>('');
   const debounceTimerRef = useRef<number | null>(null);
+  const notifiedExamKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (
+      !user ||
+      syncReadyUid !== user.uid ||
+      pendingSyncConflict !== null ||
+      !data.studyPlan ||
+      data.studyPlan.length === 0
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const today = todayKey();
+    const lang = data.settings.lang;
+    const t = translations[lang];
+
+    void notifyDueExamReminders({
+      studyPlan: data.studyPlan,
+      examNotified: data.settings.examNotified,
+      today,
+      lang,
+      t,
+      inFlightKeys: notifiedExamKeysRef.current,
+    }).then((newKeys) => {
+      if (cancelled || newKeys.length === 0) {
+        return;
+      }
+      setData((prev) => {
+        const nextMap: Record<string, string> = {
+          ...(prev.settings.examNotified ?? {}),
+        };
+        let changed = false;
+        for (const key of newKeys) {
+          if (!nextMap[key]) {
+            nextMap[key] = today;
+            changed = true;
+          }
+        }
+        if (!changed) {
+          return prev;
+        }
+        return {
+          ...prev,
+          settings: {
+            ...prev.settings,
+            examNotified: nextMap,
+          },
+        };
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    user,
+    syncReadyUid,
+    pendingSyncConflict,
+    data.studyPlan,
+    data.settings.examNotified,
+    data.settings.lang,
+  ]);
 
   useEffect(() => {
     if (pendingSyncConflict !== null) {
@@ -512,6 +577,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           window.clearTimeout(debounceTimerRef.current);
           debounceTimerRef.current = null;
         }
+        notifiedExamKeysRef.current.clear();
         hydratedUidRef.current = null;
         setSyncReadyUid(null);
         setPendingSyncConflict(null);
@@ -814,15 +880,20 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         return true;
       },
       clearAllData: () => {
-        setData((prev) => ({
-          ...createInitialData(),
-          studyPlan: [],
-          transactions: [],
-          settings: {
+        notifiedExamKeysRef.current.clear();
+        setData((prev) => {
+          const nextSettings = {
             ...prev.settings,
             budgetCategories: [],
-          },
-        }));
+          };
+          delete nextSettings.examNotified;
+          return {
+            ...createInitialData(),
+            studyPlan: [],
+            transactions: [],
+            settings: nextSettings,
+          };
+        });
       },
     };
   }, [

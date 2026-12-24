@@ -59,6 +59,8 @@ export interface StudyPlanBlock {
   startDate: string;
   endDate: string;
   examDate: string;
+  examStartTime?: string;
+  examEndTime?: string;
 }
 
 export interface Transaction {
@@ -120,6 +122,7 @@ export interface Settings {
   reminderTime: string;
   monthlyBudget?: number;
   budgetCategories?: BudgetCategory[];
+  examNotified?: Record<string, string>;
 }
 
 export interface DashboardData {

@@ -226,7 +226,7 @@ export function formatTaskTimeRange(
   const start = startTime?.trim();
   const end = endTime?.trim();
   if (start && end) {
-    return `${start}–${end}`;
+    return `${start} - ${end}`;
   }
   if (start) {
     return start;
@@ -537,24 +537,132 @@ export function getStudyBlockForDate(
   return { block, daysUntilExam };
 }
 
+export interface NearestExamCountdown {
+  block: StudyPlanBlock;
+  daysLeft: number;
+  days: number;
+  hours: number;
+  minutes: number;
+  hasStartTime: boolean;
+}
+
+function getExamTargetDate(block: StudyPlanBlock): dayjs.Dayjs {
+  const start = block.examStartTime?.trim();
+  if (start && /^([01]?\d|2[0-3]):[0-5]\d$/.test(start)) {
+    const normalized = start.length === 4 ? `0${start}` : start;
+    return dayjs(`${block.examDate}T${normalized}:00`);
+  }
+  return dayjs(block.examDate).startOf('day');
+}
+
 export function getNearestUpcomingExam(
   studyPlan: StudyPlanBlock[] | undefined,
-  todayStr: string
-): { block: StudyPlanBlock; daysLeft: number } | null {
+  nowInput: Date | string = new Date()
+): NearestExamCountdown | null {
   if (!studyPlan || studyPlan.length === 0) {
     return null;
   }
-  const upcoming = [...studyPlan]
-    .filter((item) => item.examDate >= todayStr)
-    .sort((a, b) => a.examDate.localeCompare(b.examDate));
-  const nearest = upcoming[0];
+  const now = dayjs(nowInput);
+  const todayStr = now.format('YYYY-MM-DD');
+  const todayStart = now.startOf('day');
+  const nowMs = now.valueOf();
+
+  const candidates = studyPlan
+    .map((block) => {
+      const target = getExamTargetDate(block);
+      const calendarDaysLeft = dayjs(block.examDate)
+        .startOf('day')
+        .diff(todayStart, 'day');
+      const hasStartTime = Boolean(
+        block.examStartTime?.trim() &&
+          /^([01]?\d|2[0-3]):[0-5]\d$/.test(block.examStartTime.trim())
+      );
+      return { block, target, calendarDaysLeft, hasStartTime };
+    })
+    .filter(({ calendarDaysLeft, hasStartTime, target }) => {
+      if (calendarDaysLeft > 0) {
+        return true;
+      }
+      if (calendarDaysLeft === 0) {
+        return !hasStartTime || target.valueOf() > nowMs;
+      }
+      return false;
+    })
+    .sort((a, b) => {
+      const diff = a.target.valueOf() - b.target.valueOf();
+      if (diff !== 0) {
+        return diff;
+      }
+      const dateCmp = a.block.examDate.localeCompare(b.block.examDate);
+      if (dateCmp !== 0) {
+        return dateCmp;
+      }
+      return (a.block.examStartTime ?? '').localeCompare(
+        b.block.examStartTime ?? ''
+      );
+    });
+
+  const nearest = candidates[0];
   if (!nearest) {
     return null;
   }
-  const daysLeft = dayjs(nearest.examDate)
-    .startOf('day')
-    .diff(dayjs(todayStr).startOf('day'), 'day');
-  return { block: nearest, daysLeft };
+
+  const diffMs = Math.max(0, nearest.target.valueOf() - nowMs);
+  const totalHours = Math.floor(diffMs / 3_600_000);
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  const minutes = Math.floor((diffMs % 3_600_000) / 60_000);
+
+  return {
+    block: nearest.block,
+    daysLeft:
+      nearest.block.examDate === todayStr ? 0 : nearest.calendarDaysLeft,
+    days,
+    hours,
+    minutes,
+    hasStartTime: nearest.hasStartTime,
+  };
+}
+
+export interface UpcomingExamReminder {
+  block: StudyPlanBlock;
+  daysLeft: 1 | 2;
+}
+
+export function examReminderDedupeKey(
+  blockId: string,
+  daysLeft: 1 | 2,
+  todayStr: string
+): string {
+  return `${blockId}_${daysLeft}_${todayStr}`;
+}
+
+export function getUpcomingExamReminders(
+  studyPlan: StudyPlanBlock[] | undefined,
+  todayStr: string
+): UpcomingExamReminder[] {
+  if (!studyPlan || studyPlan.length === 0) {
+    return [];
+  }
+  const todayStart = dayjs(todayStr).startOf('day');
+  const reminders: UpcomingExamReminder[] = [];
+
+  for (const block of studyPlan) {
+    const diff = dayjs(block.examDate).startOf('day').diff(todayStart, 'day');
+    if (diff === 1 || diff === 2) {
+      reminders.push({ block, daysLeft: diff });
+    }
+  }
+
+  return reminders.sort((a, b) => {
+    const dateCmp = a.block.examDate.localeCompare(b.block.examDate);
+    if (dateCmp !== 0) {
+      return dateCmp;
+    }
+    return (a.block.examStartTime ?? '').localeCompare(
+      b.block.examStartTime ?? ''
+    );
+  });
 }
 
 export interface ReviewAutoFillSuggestions {
@@ -717,12 +825,22 @@ export function searchDashboard(
 
   const taskItems: SearchResultItem[] = data.tasks
     .filter((task) => matches(task.title))
-    .map((task) => ({
-      id: task.id,
-      title: task.title,
-      meta: task.dueDate ? formatShortDate(task.dueDate, lang) : undefined,
-      screen: 'today',
-    }));
+    .map((task) => {
+      const timeRange = formatTaskTimeRange(task.startTime, task.endTime);
+      const parts: string[] = [];
+      if (task.dueDate) {
+        parts.push(formatShortDate(task.dueDate, lang));
+      }
+      if (timeRange) {
+        parts.push(timeRange);
+      }
+      return {
+        id: task.id,
+        title: task.title,
+        meta: parts.length > 0 ? parts.join(' · ') : undefined,
+        screen: 'today',
+      };
+    });
   if (taskItems.length > 0) {
     groups.push({ key: 'tasks', items: taskItems });
   }

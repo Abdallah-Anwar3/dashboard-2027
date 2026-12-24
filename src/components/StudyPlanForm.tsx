@@ -23,6 +23,10 @@ export function StudyPlanForm({
   const [startDate, setStartDate] = useState(initial?.startDate ?? today);
   const [endDate, setEndDate] = useState(initial?.endDate ?? today);
   const [examDate, setExamDate] = useState(initial?.examDate ?? today);
+  const [examStartTime, setExamStartTime] = useState(
+    initial?.examStartTime ?? ''
+  );
+  const [examEndTime, setExamEndTime] = useState(initial?.examEndTime ?? '');
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -34,6 +38,8 @@ export function StudyPlanForm({
       startDate,
       endDate,
       examDate,
+      ...(examStartTime ? { examStartTime } : {}),
+      ...(examEndTime ? { examEndTime } : {}),
     });
   };
 
@@ -111,6 +117,40 @@ export function StudyPlanForm({
           onChange={(e) => setExamDate(e.target.value)}
           className={`${inputClass} tabular-nums`}
         />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor="study-exam-start-time"
+            className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+          >
+            {t.studyPlan.examStartTimeLabel} ({t.common.optional})
+          </label>
+          <input
+            id="study-exam-start-time"
+            type="time"
+            value={examStartTime}
+            onChange={(e) => setExamStartTime(e.target.value)}
+            className={`${inputClass} tabular-nums`}
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="study-exam-end-time"
+            className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+          >
+            {t.studyPlan.examEndTimeLabel} ({t.common.optional})
+          </label>
+          <input
+            id="study-exam-end-time"
+            type="time"
+            value={examEndTime}
+            onChange={(e) => setExamEndTime(e.target.value)}
+            className={`${inputClass} tabular-nums`}
+          />
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">

@@ -11,6 +11,8 @@ export const STORAGE_KEY = 'life_dashboard_2027_v1';
 export const OWNER_UID_STORAGE_KEY = 'life_dashboard_2027_uid';
 export const REVIEW_BANNER_DISMISSED_KEY =
   'life_dashboard_2027_review_banner_dismissed';
+export const EXAM_BANNER_DISMISSED_KEY =
+  'life_dashboard_2027_exam_banners_dismissed';
 
 export function hasDashboardContent(data: DashboardData): boolean {
   return (
@@ -20,7 +22,8 @@ export function hasDashboardContent(data: DashboardData): boolean {
     data.transactions.length > 0 ||
     data.journal.length > 0 ||
     data.reviews.length > 0 ||
-    data.listItems.length > 0
+    data.listItems.length > 0 ||
+    (data.studyPlan?.length ?? 0) > 0
   );
 }
 
@@ -61,6 +64,33 @@ export function saveReviewBannerDismissedDate(dateStr: string): void {
   }
 }
 
+export function loadDismissedExamBanners(): string[] {
+  try {
+    const raw = window.localStorage.getItem(EXAM_BANNER_DISMISSED_KEY);
+    if (!raw) {
+      return [];
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((item): item is string => typeof item === 'string');
+  } catch {
+    return [];
+  }
+}
+
+export function saveDismissedExamBanners(keys: string[]): void {
+  try {
+    window.localStorage.setItem(
+      EXAM_BANNER_DISMISSED_KEY,
+      JSON.stringify(keys.slice(-30))
+    );
+  } catch {
+    return;
+  }
+}
+
 export function createInitialData(): DashboardData {
   return {
     version: 1,
@@ -89,6 +119,44 @@ export function createInitialData(): DashboardData {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const TASK_TITLE_TIME_PATTERN =
+  /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?:\s*[-–—]\s*([01]?\d|2[0-3]):([0-5]\d))?(?![\d:])/;
+
+function padTwo(value: string): string {
+  return value.length === 1 ? `0${value}` : value;
+}
+
+function extractTimeFromTaskTitle(title: string): {
+  title: string;
+  startTime: string;
+  endTime?: string;
+} | null {
+  const match = TASK_TITLE_TIME_PATTERN.exec(title);
+  if (!match) {
+    return null;
+  }
+
+  const startTime = `${padTwo(match[1])}:${match[2]}`;
+  const endTime =
+    match[3] !== undefined && match[4] !== undefined
+      ? `${padTwo(match[3])}:${match[4]}`
+      : undefined;
+
+  const before = title.slice(0, match.index);
+  const after = title.slice(match.index + match[0].length);
+  const stripped = `${before} ${after}`
+    .replace(/\(\s*\)|\[\s*\]/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s\-–—:|·،,]+|[\s\-–—:|·،,]+$/g, '')
+    .trim();
+
+  return {
+    title: stripped.length > 0 ? stripped : title.trim(),
+    startTime,
+    endTime,
+  };
 }
 
 function migrateTask(raw: unknown): Task | null {
@@ -130,6 +198,17 @@ function migrateTask(raw: unknown): Task | null {
 
   if (typeof raw.endTime === 'string' && raw.endTime.length > 0) {
     migrated.endTime = raw.endTime;
+  }
+
+  if (!migrated.startTime) {
+    const extracted = extractTimeFromTaskTitle(migrated.title);
+    if (extracted) {
+      migrated.title = extracted.title;
+      migrated.startTime = extracted.startTime;
+      if (extracted.endTime && !migrated.endTime) {
+        migrated.endTime = extracted.endTime;
+      }
+    }
   }
 
   return migrated;
@@ -230,13 +309,37 @@ function sanitizeStudyPlanBlock(raw: unknown): StudyPlanBlock | null {
   ) {
     return null;
   }
-  return {
+  const block: StudyPlanBlock = {
     id: raw.id,
     subject: raw.subject,
     startDate: raw.startDate,
     endDate: raw.endDate,
     examDate: raw.examDate,
   };
+  if (typeof raw.examStartTime === 'string' && raw.examStartTime.trim().length > 0) {
+    block.examStartTime = raw.examStartTime.trim();
+  }
+  if (typeof raw.examEndTime === 'string' && raw.examEndTime.trim().length > 0) {
+    block.examEndTime = raw.examEndTime.trim();
+  }
+  return block;
+}
+
+function sanitizeExamNotified(
+  raw: unknown
+): Record<string, string> | undefined {
+  if (!isObject(raw)) {
+    return undefined;
+  }
+  const result: Record<string, string> = {};
+  let count = 0;
+  for (const [key, value] of Object.entries(raw)) {
+    if (key.trim().length > 0 && typeof value === 'string' && value.length > 0) {
+      result[key] = value;
+      count += 1;
+    }
+  }
+  return count > 0 ? result : undefined;
 }
 
 function sanitizeReview(raw: unknown): Review | null {
@@ -302,6 +405,7 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
         .map(sanitizeBudgetCategory)
         .filter((cat): cat is BudgetCategory => cat !== null)
     : [];
+  const examNotified = sanitizeExamNotified(s.examNotified);
 
   const tasks = raw.tasks
     .map(migrateTask)
@@ -345,6 +449,7 @@ export function validateDashboardData(raw: unknown): DashboardData | null {
       reminderTime,
       ...(monthlyBudget !== undefined ? { monthlyBudget } : {}),
       budgetCategories,
+      ...(examNotified ? { examNotified } : {}),
     },
   };
 }

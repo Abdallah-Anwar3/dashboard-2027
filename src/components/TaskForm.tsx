@@ -40,10 +40,10 @@ export function TaskForm({
     onSubmit({
       title: title.trim(),
       recurrence,
-      dueDate: recurrence === 'once' ? dueDate || undefined : undefined,
-      startTime: recurrence === 'once' ? startTime || undefined : undefined,
-      endTime: recurrence === 'once' ? endTime || undefined : undefined,
-      goalId: goalId || undefined,
+      ...(recurrence === 'once' && dueDate ? { dueDate } : {}),
+      ...(startTime ? { startTime } : {}),
+      ...(endTime ? { endTime } : {}),
+      ...(goalId ? { goalId } : {}),
       ...(initial?.lastDoneDate ? { lastDoneDate: initial.lastDoneDate } : {}),
     });
   };
@@ -104,40 +104,38 @@ export function TaskForm({
         ) : null}
       </div>
 
-      {recurrence === 'once' ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="task-start-time"
-              className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
-            >
-              {t.today.taskStartTimeLabel} ({t.common.optional})
-            </label>
-            <input
-              id="task-start-time"
-              type="time"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className={`${inputClass} tabular-nums`}
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="task-end-time"
-              className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
-            >
-              {t.today.taskEndTimeLabel} ({t.common.optional})
-            </label>
-            <input
-              id="task-end-time"
-              type="time"
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              className={`${inputClass} tabular-nums`}
-            />
-          </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <label
+            htmlFor="task-start-time"
+            className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+          >
+            {t.today.taskStartTimeLabel} ({t.common.optional})
+          </label>
+          <input
+            id="task-start-time"
+            type="time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+            className={`${inputClass} tabular-nums`}
+          />
         </div>
-      ) : null}
+        <div>
+          <label
+            htmlFor="task-end-time"
+            className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+          >
+            {t.today.taskEndTimeLabel} ({t.common.optional})
+          </label>
+          <input
+            id="task-end-time"
+            type="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+            className={`${inputClass} tabular-nums`}
+          />
+        </div>
+      </div>
 
       <div>
         <label

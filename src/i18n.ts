@@ -88,14 +88,20 @@ export interface Dictionary {
   studyPlan: {
     timelineTitle: string;
     addBlock: string;
+    addFirstBlock: string;
     editBlock: string;
     editBlockAria: string;
     deleteBlockAria: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    todayEmptySubtitle: string;
     subjectLabel: string;
     subjectHint: string;
     startDateLabel: string;
     endDateLabel: string;
     examDateLabel: string;
+    examStartTimeLabel: string;
+    examEndTimeLabel: string;
     examDateShort: string;
     activeBadge: string;
     todayStripPrefix: string;
@@ -103,10 +109,17 @@ export interface Dictionary {
     daysRemainingPrefix: string;
     daySingular: string;
     daysPlural: string;
+    hourSingular: string;
+    hoursPlural: string;
+    lessThanHour: string;
     untilExamSuffix: string;
     examToday: string;
     examTodayShort: string;
     nextExamTitle: string;
+    examReminderTitle: string;
+    examInTwoDays: string;
+    examTomorrow: string;
+    dismissReminderAria: string;
   };
   search: {
     buttonLabel: string;
@@ -457,14 +470,21 @@ export const translations: Record<Language, Dictionary> = {
     studyPlan: {
       timelineTitle: 'خطة المذاكرة والامتحانات',
       addBlock: 'إضافة مادة',
+      addFirstBlock: 'أضف أول مادة',
       editBlock: 'تعديل المادة',
       editBlockAria: 'تعديل المادة',
       deleteBlockAria: 'حذف المادة',
+      emptyTitle: 'لا توجد مواد في خطة المذاكرة بعد',
+      emptyDescription:
+        'أضف مواعيد المذاكرة والامتحانات لمتابعة العد التنازلي والتذكيرات من هنا ومن صفحة اليوم.',
+      todayEmptySubtitle: 'أضف أول مادة لمتابعة العد التنازلي للامتحانات',
       subjectLabel: 'اسم المادة',
       subjectHint: 'مثال: الإحصاء، الفيزياء، البرمجة',
       startDateLabel: 'تاريخ البداية',
       endDateLabel: 'تاريخ النهاية',
       examDateLabel: 'تاريخ الامتحان',
+      examStartTimeLabel: 'وقت بداية الامتحان',
+      examEndTimeLabel: 'وقت نهاية الامتحان',
       examDateShort: 'الامتحان',
       activeBadge: 'قيد المذاكرة',
       todayStripPrefix: 'النهاردة:',
@@ -472,10 +492,17 @@ export const translations: Record<Language, Dictionary> = {
       daysRemainingPrefix: 'فاضل',
       daySingular: 'يوم',
       daysPlural: 'أيام',
+      hourSingular: 'ساعة',
+      hoursPlural: 'ساعات',
+      lessThanHour: 'أقل من ساعة',
       untilExamSuffix: 'للامتحان',
       examToday: 'الامتحان النهاردة',
       examTodayShort: 'اليوم',
       nextExamTitle: 'أقرب امتحان قادم',
+      examReminderTitle: 'تذكير امتحان',
+      examInTwoDays: 'الامتحان بعد يومين',
+      examTomorrow: 'الامتحان بكرة',
+      dismissReminderAria: 'إخفاء تذكير الامتحان',
     },
     search: {
       buttonLabel: 'بحث',
@@ -866,14 +893,21 @@ export const translations: Record<Language, Dictionary> = {
     studyPlan: {
       timelineTitle: 'Study & exam plan',
       addBlock: 'Add subject',
+      addFirstBlock: 'Add first subject',
       editBlock: 'Edit subject',
       editBlockAria: 'Edit subject',
       deleteBlockAria: 'Delete subject',
+      emptyTitle: 'No study blocks yet',
+      emptyDescription:
+        'Add your study windows and exam dates to track countdowns and reminders here and on Today.',
+      todayEmptySubtitle: 'Add your first subject to track upcoming exams',
       subjectLabel: 'Subject',
       subjectHint: 'e.g. Statistics, Physics, Programming',
       startDateLabel: 'Start date',
       endDateLabel: 'End date',
       examDateLabel: 'Exam date',
+      examStartTimeLabel: 'Exam start time',
+      examEndTimeLabel: 'Exam end time',
       examDateShort: 'Exam',
       activeBadge: 'Studying now',
       todayStripPrefix: 'Today:',
@@ -881,10 +915,17 @@ export const translations: Record<Language, Dictionary> = {
       daysRemainingPrefix: '',
       daySingular: 'day',
       daysPlural: 'days',
+      hourSingular: 'hour',
+      hoursPlural: 'hours',
+      lessThanHour: 'Under 1 hour',
       untilExamSuffix: 'until exam',
       examToday: 'exam is today',
       examTodayShort: 'Today',
       nextExamTitle: 'Next upcoming exam',
+      examReminderTitle: 'Exam reminder',
+      examInTwoDays: 'Exam in 2 days',
+      examTomorrow: 'Exam tomorrow',
+      dismissReminderAria: 'Dismiss exam reminder',
     },
     search: {
       buttonLabel: 'Search',
