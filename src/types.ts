@@ -26,6 +26,7 @@ export interface Goal {
   nextStep: string;
   deadline?: string;
   lastProgressDate?: string;
+  updatedAt?: string;
 }
 
 export interface Habit {
@@ -35,6 +36,7 @@ export interface Habit {
   cadence: HabitCadence;
   targetPerWeek?: number;
   archivedAt?: string;
+  updatedAt?: string;
 }
 
 export interface HabitLog {
@@ -51,6 +53,7 @@ export interface Task {
   startTime?: string;
   endTime?: string;
   goalId?: string;
+  updatedAt?: string;
 }
 
 export interface StudyPlanBlock {
@@ -61,6 +64,7 @@ export interface StudyPlanBlock {
   examDate: string;
   examStartTime?: string;
   examEndTime?: string;
+  updatedAt?: string;
 }
 
 export interface Transaction {
@@ -74,6 +78,7 @@ export interface Transaction {
   recurringSourceId?: string;
   recurringMonth?: string;
   lastGeneratedMonth?: string;
+  updatedAt?: string;
 }
 
 export interface BudgetCategory {
@@ -86,6 +91,7 @@ export interface JournalEntry {
   date: string;
   mood: MoodScore;
   text: string;
+  updatedAt?: string;
 }
 
 export interface Review {
@@ -93,6 +99,7 @@ export interface Review {
   moved: string;
   stalled: string;
   next: string;
+  updatedAt?: string;
 }
 
 export interface ListItem {
@@ -101,6 +108,7 @@ export interface ListItem {
   title: string;
   done: boolean;
   note?: string;
+  updatedAt?: string;
 }
 
 export interface KeepStopStart {
@@ -134,6 +142,7 @@ export interface Settings {
   budgetCategories?: BudgetCategory[];
   savingsGoal?: SavingsGoal;
   examNotified?: Record<string, string>;
+  deleted?: Record<string, string>;
   lastRecoveryBackup?: RecoveryBackup;
 }
 

@@ -202,6 +202,10 @@ function migrateTask(raw: unknown): Task | null {
     migrated.endTime = raw.endTime;
   }
 
+  if (typeof raw.updatedAt === 'string' && raw.updatedAt.trim().length > 0) {
+    migrated.updatedAt = raw.updatedAt.trim();
+  }
+
   if (!migrated.startTime) {
     const extracted = extractTimeFromTaskTitle(migrated.title);
     if (extracted) {
@@ -270,6 +274,10 @@ function migrateTransaction(raw: unknown): Transaction | null {
     migrated.lastGeneratedMonth = raw.lastGeneratedMonth;
   }
 
+  if (typeof raw.updatedAt === 'string' && raw.updatedAt.trim().length > 0) {
+    migrated.updatedAt = raw.updatedAt.trim();
+  }
+
   return migrated;
 }
 
@@ -326,10 +334,13 @@ function sanitizeStudyPlanBlock(raw: unknown): StudyPlanBlock | null {
   if (typeof raw.examEndTime === 'string' && raw.examEndTime.trim().length > 0) {
     block.examEndTime = raw.examEndTime.trim();
   }
+  if (typeof raw.updatedAt === 'string' && raw.updatedAt.trim().length > 0) {
+    block.updatedAt = raw.updatedAt.trim();
+  }
   return block;
 }
 
-function sanitizeExamNotified(
+function sanitizeStringRecord(
   raw: unknown
 ): Record<string, string> | undefined {
   if (!isObject(raw)) {
@@ -353,12 +364,16 @@ function sanitizeReview(raw: unknown): Review | null {
   if (typeof raw.weekStart !== 'string' || raw.weekStart.trim().length === 0) {
     return null;
   }
-  return {
+  const review: Review = {
     weekStart: raw.weekStart,
     moved: typeof raw.moved === 'string' ? raw.moved : '',
     stalled: typeof raw.stalled === 'string' ? raw.stalled : '',
     next: typeof raw.next === 'string' ? raw.next : '',
   };
+  if (typeof raw.updatedAt === 'string' && raw.updatedAt.trim().length > 0) {
+    review.updatedAt = raw.updatedAt.trim();
+  }
+  return review;
 }
 
 export function stripRecoveryBackup(data: DashboardData): DashboardData {
@@ -467,7 +482,8 @@ function validateDashboardDataInner(
         .filter((cat): cat is BudgetCategory => cat !== null)
     : [];
   const savingsGoal = sanitizeSavingsGoal(s.savingsGoal);
-  const examNotified = sanitizeExamNotified(s.examNotified);
+  const examNotified = sanitizeStringRecord(s.examNotified);
+  const deleted = sanitizeStringRecord(s.deleted);
   const lastRecoveryBackup = includeRecoveryBackup
     ? sanitizeRecoveryBackup(s.lastRecoveryBackup)
     : undefined;
@@ -516,6 +532,7 @@ function validateDashboardDataInner(
       budgetCategories,
       ...(savingsGoal ? { savingsGoal } : {}),
       ...(examNotified ? { examNotified } : {}),
+      ...(deleted ? { deleted } : {}),
       ...(lastRecoveryBackup ? { lastRecoveryBackup } : {}),
     },
   };

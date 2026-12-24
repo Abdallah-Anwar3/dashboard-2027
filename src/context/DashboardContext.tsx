@@ -46,13 +46,52 @@ import type {
   Transaction,
 } from '../types';
 import { notifyDueExamReminders } from '../utils/examNotifications';
-import { mergeDashboardData } from '../utils/merge';
+import {
+  mergeDashboardData,
+  tombstoneKey,
+  type TombstoneKind,
+} from '../utils/merge';
 import {
   createId,
   generateMonthlyRecurringTransactions,
   isTaskDone,
   todayKey,
 } from '../utils/metrics';
+
+function withTombstone(
+  settings: Settings,
+  kind: TombstoneKind,
+  id: string,
+  deletedAt: string
+): Settings {
+  return {
+    ...settings,
+    deleted: {
+      ...(settings.deleted ?? {}),
+      [tombstoneKey(kind, id)]: deletedAt,
+    },
+  };
+}
+
+function withoutTombstone(
+  settings: Settings,
+  kind: TombstoneKind,
+  id: string
+): Settings {
+  const key = tombstoneKey(kind, id);
+  if (!settings.deleted || !(key in settings.deleted)) {
+    return settings;
+  }
+  const nextDeleted = { ...settings.deleted };
+  delete nextDeleted[key];
+  const nextSettings: Settings = { ...settings };
+  if (Object.keys(nextDeleted).length > 0) {
+    nextSettings.deleted = nextDeleted;
+  } else {
+    delete nextSettings.deleted;
+  }
+  return nextSettings;
+}
 
 export type SyncStatus = 'synced' | 'saving' | 'offline' | 'error';
 
@@ -296,9 +335,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             const localCoreJson = JSON.stringify(stripRecoveryBackup(localData));
             const remoteCoreJson = JSON.stringify(stripRecoveryBackup(remote));
 
+            const localHasTombstones =
+              Object.keys(localData.settings.deleted ?? {}).length > 0;
+
             if (
               isLocalOwnedByCurrentUser &&
-              hasDashboardContent(localData) &&
+              (hasDashboardContent(localData) || localHasTombstones) &&
               localCoreJson !== remoteCoreJson
             ) {
               const merged = mergeDashboardData(localData, remote);
@@ -548,7 +590,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         setMergeToastVisible(false);
         await signOut(auth);
       },
-      addGoal: (goal) =>
+      addGoal: (goal) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           goals: [
@@ -558,10 +601,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
               id: createId(),
               lastProgressDate:
                 goal.current > 0 ? todayKey() : goal.lastProgressDate,
+              updatedAt: nowIso,
             },
           ],
-        })),
-      updateGoal: (goal) =>
+        }));
+      },
+      updateGoal: (goal) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           goals: prev.goals.map((item) => {
@@ -574,10 +620,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
               lastProgressDate: currentChanged
                 ? todayKey()
                 : item.lastProgressDate,
+              updatedAt: nowIso,
             };
           }),
-        })),
-      deleteGoal: (id) =>
+        }));
+      },
+      deleteGoal: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           goals: prev.goals.filter((item) => item.id !== id),
@@ -585,43 +634,60 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             if (task.goalId !== id) {
               return task;
             }
-            const next = { ...task };
+            const next = { ...task, updatedAt: nowIso };
             delete next.goalId;
             return next;
           }),
-        })),
-      addHabit: (habit) =>
+          settings: withTombstone(prev.settings, 'goal', id, nowIso),
+        }));
+      },
+      addHabit: (habit) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
-          habits: [...prev.habits, { ...habit, id: createId() }],
-        })),
-      updateHabit: (habit) =>
+          habits: [
+            ...prev.habits,
+            { ...habit, id: createId(), updatedAt: nowIso },
+          ],
+        }));
+      },
+      updateHabit: (habit) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           habits: prev.habits.map((item) =>
-            item.id === habit.id ? habit : item
+            item.id === habit.id ? { ...habit, updatedAt: nowIso } : item
           ),
-        })),
-      archiveHabit: (id) =>
+        }));
+      },
+      archiveHabit: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           habits: prev.habits.map((item) =>
-            item.id === id ? { ...item, archivedAt: todayKey() } : item
+            item.id === id
+              ? { ...item, archivedAt: todayKey(), updatedAt: nowIso }
+              : item
           ),
-        })),
-      restoreHabit: (id) =>
+        }));
+      },
+      restoreHabit: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           habits: prev.habits.map((item) => {
             if (item.id !== id) {
               return item;
             }
-            const next = { ...item };
+            const next = { ...item, updatedAt: nowIso };
             delete next.archivedAt;
             return next;
           }),
-        })),
-      toggleHabitLog: (habitId, date) =>
+        }));
+      },
+      toggleHabitLog: (habitId, date) => {
+        const nowIso = new Date().toISOString();
+        const logKey = `${date}::${habitId}`;
         setData((prev) => {
           const exists = prev.habitLogs.some(
             (log) => log.habitId === habitId && log.date === date
@@ -633,19 +699,30 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
                   (log) => !(log.habitId === habitId && log.date === date)
                 )
               : [...prev.habitLogs, { habitId, date }],
+            settings: exists
+              ? withTombstone(prev.settings, 'habitLog', logKey, nowIso)
+              : withoutTombstone(prev.settings, 'habitLog', logKey),
           };
-        }),
-      addTask: (task) =>
+        });
+      },
+      addTask: (task) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
-          tasks: [{ ...task, id: createId() }, ...prev.tasks],
-        })),
-      updateTask: (task) =>
+          tasks: [{ ...task, id: createId(), updatedAt: nowIso }, ...prev.tasks],
+        }));
+      },
+      updateTask: (task) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
-          tasks: prev.tasks.map((item) => (item.id === task.id ? task : item)),
-        })),
-      toggleTask: (id) =>
+          tasks: prev.tasks.map((item) =>
+            item.id === task.id ? { ...task, updatedAt: nowIso } : item
+          ),
+        }));
+      },
+      toggleTask: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => {
           const today = todayKey();
           return {
@@ -656,68 +733,95 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
               }
               const done = isTaskDone(task, today);
               if (done) {
-                const next = { ...task };
+                const next = { ...task, updatedAt: nowIso };
                 delete next.lastDoneDate;
                 return next;
               }
               return {
                 ...task,
                 lastDoneDate: today,
+                updatedAt: nowIso,
               };
             }),
           };
-        }),
-      uncompleteTask: (id) =>
+        });
+      },
+      uncompleteTask: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           tasks: prev.tasks.map((task) => {
             if (task.id !== id) {
               return task;
             }
-            const next = { ...task };
+            const next = { ...task, updatedAt: nowIso };
             delete next.lastDoneDate;
             return next;
           }),
-        })),
-      deleteTask: (id) =>
+        }));
+      },
+      deleteTask: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           tasks: prev.tasks.filter((task) => task.id !== id),
-        })),
-      addStudyBlock: (block) =>
+          settings: withTombstone(prev.settings, 'task', id, nowIso),
+        }));
+      },
+      addStudyBlock: (block) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
-          studyPlan: [...(prev.studyPlan ?? []), { ...block, id: createId() }],
-        })),
-      updateStudyBlock: (block) =>
+          studyPlan: [
+            ...(prev.studyPlan ?? []),
+            { ...block, id: createId(), updatedAt: nowIso },
+          ],
+        }));
+      },
+      updateStudyBlock: (block) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           studyPlan: (prev.studyPlan ?? []).map((item) =>
-            item.id === block.id ? block : item
+            item.id === block.id ? { ...block, updatedAt: nowIso } : item
           ),
-        })),
-      deleteStudyBlock: (id) =>
+        }));
+      },
+      deleteStudyBlock: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           studyPlan: (prev.studyPlan ?? []).filter((item) => item.id !== id),
-        })),
-      addTransaction: (tx) =>
+          settings: withTombstone(prev.settings, 'studyPlan', id, nowIso),
+        }));
+      },
+      addTransaction: (tx) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
-          transactions: [{ ...tx, id: createId() }, ...prev.transactions],
-        })),
-      updateTransaction: (tx) =>
+          transactions: [
+            { ...tx, id: createId(), updatedAt: nowIso },
+            ...prev.transactions,
+          ],
+        }));
+      },
+      updateTransaction: (tx) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           transactions: prev.transactions.map((item) =>
-            item.id === tx.id ? tx : item
+            item.id === tx.id ? { ...tx, updatedAt: nowIso } : item
           ),
-        })),
-      deleteTransaction: (id) =>
+        }));
+      },
+      deleteTransaction: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           transactions: prev.transactions.filter((tx) => tx.id !== id),
-        })),
+          settings: withTombstone(prev.settings, 'transaction', id, nowIso),
+        }));
+      },
       addBudgetCategory: (category) =>
         setData((prev) => ({
           ...prev,
@@ -739,68 +843,93 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             ),
           },
         })),
-      deleteBudgetCategory: (id) =>
+      deleteBudgetCategory: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           settings: {
-            ...prev.settings,
+            ...withTombstone(prev.settings, 'budgetCategory', id, nowIso),
             budgetCategories: (prev.settings.budgetCategories ?? []).filter(
               (item) => item.id !== id
             ),
           },
-        })),
-      upsertJournalEntry: (entry) =>
+        }));
+      },
+      upsertJournalEntry: (entry) => {
+        const nowIso = new Date().toISOString();
+        const stamped = { ...entry, updatedAt: nowIso };
         setData((prev) => {
-          const exists = prev.journal.some((item) => item.date === entry.date);
+          const exists = prev.journal.some(
+            (item) => item.date === stamped.date
+          );
           const nextJournal = exists
             ? prev.journal.map((item) =>
-                item.date === entry.date ? entry : item
+                item.date === stamped.date ? stamped : item
               )
-            : [entry, ...prev.journal];
+            : [stamped, ...prev.journal];
           return {
             ...prev,
             journal: nextJournal.sort((a, b) => b.date.localeCompare(a.date)),
           };
-        }),
-      deleteJournalEntry: (date) =>
+        });
+      },
+      deleteJournalEntry: (date) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           journal: prev.journal.filter((item) => item.date !== date),
-        })),
-      upsertReview: (review) =>
+          settings: withTombstone(prev.settings, 'journal', date, nowIso),
+        }));
+      },
+      upsertReview: (review) => {
+        const nowIso = new Date().toISOString();
+        const stamped = { ...review, updatedAt: nowIso };
         setData((prev) => {
           const exists = prev.reviews.some(
-            (item) => item.weekStart === review.weekStart
+            (item) => item.weekStart === stamped.weekStart
           );
           const nextReviews = exists
             ? prev.reviews.map((item) =>
-                item.weekStart === review.weekStart ? review : item
+                item.weekStart === stamped.weekStart ? stamped : item
               )
-            : [review, ...prev.reviews];
+            : [stamped, ...prev.reviews];
           return {
             ...prev,
             reviews: nextReviews.sort((a, b) =>
               b.weekStart.localeCompare(a.weekStart)
             ),
           };
-        }),
-      addListItem: (item) =>
+        });
+      },
+      addListItem: (item) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
-          listItems: [{ ...item, id: createId() }, ...prev.listItems],
-        })),
-      toggleListItem: (id) =>
+          listItems: [
+            { ...item, id: createId(), updatedAt: nowIso },
+            ...prev.listItems,
+          ],
+        }));
+      },
+      toggleListItem: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           listItems: prev.listItems.map((item) =>
-            item.id === id ? { ...item, done: !item.done } : item
+            item.id === id
+              ? { ...item, done: !item.done, updatedAt: nowIso }
+              : item
           ),
-        })),
-      deleteListItem: (id) =>
+        }));
+      },
+      deleteListItem: (id) => {
+        const nowIso = new Date().toISOString();
         setData((prev) => ({
           ...prev,
           listItems: prev.listItems.filter((item) => item.id !== id),
-        })),
+          settings: withTombstone(prev.settings, 'listItem', id, nowIso),
+        }));
+      },
       addKeepStopStartItem: (column, text) => {
         const trimmed = text.trim();
         if (!trimmed) {
@@ -894,6 +1023,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           };
           delete nextSettings.savingsGoal;
           delete nextSettings.examNotified;
+          delete nextSettings.deleted;
           delete nextSettings.lastRecoveryBackup;
           return {
             ...createInitialData(),

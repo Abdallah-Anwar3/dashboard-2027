@@ -1265,6 +1265,7 @@ export function generateMonthlyRecurringTransactions(
           other.date.slice(0, 7) === currentMonth)
     );
 
+    const nowIso = new Date().toISOString();
     changed = true;
     if (!alreadyExists) {
       generated.push({
@@ -1276,12 +1277,14 @@ export function generateMonthlyRecurringTransactions(
         ...(tx.note ? { note: tx.note } : {}),
         recurringSourceId: tx.id,
         recurringMonth: currentMonth,
+        updatedAt: nowIso,
       });
     }
 
     return {
       ...tx,
       lastGeneratedMonth: currentMonth,
+      updatedAt: nowIso,
     };
   });
 

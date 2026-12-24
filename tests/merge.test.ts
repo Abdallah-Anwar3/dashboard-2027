@@ -441,3 +441,327 @@ test('completed tasks counter drops by one on delete and uncomplete moves task b
   assert.equal(results[0].items[0].id, 'dup-2');
   assert.equal(results[0].items[0].taskDone, true);
 });
+
+test('newer local edit beats older cloud copy across all entity types', () => {
+  const older = '2026-12-24T08:00:00.000Z';
+  const newer = '2026-12-24T12:00:00.000Z';
+
+  const local = makeBase({
+    tasks: [
+      {
+        id: 't1',
+        title: 'Updated locally (incomplete)',
+        recurrence: 'once',
+        dueDate: '2026-12-26',
+        updatedAt: newer,
+      },
+    ],
+    goals: [
+      {
+        id: 'g1',
+        title: 'Local revised goal',
+        category: 'Study',
+        target: 10,
+        current: 2,
+        unit: 'chapters',
+        nextStep: 'Ch 3',
+        updatedAt: newer,
+      },
+    ],
+    habits: [
+      {
+        id: 'h1',
+        name: 'Local renamed habit',
+        color: '#10b981',
+        cadence: 'daily',
+        updatedAt: newer,
+      },
+    ],
+    transactions: [
+      {
+        id: 'tx1',
+        date: '2026-12-24',
+        amount: 450,
+        type: 'expense',
+        category: 'Groceries',
+        updatedAt: newer,
+      },
+    ],
+    journal: [
+      {
+        date: '2026-12-24',
+        mood: 5,
+        text: 'Local newer reflection',
+        updatedAt: newer,
+      },
+    ],
+    reviews: [
+      {
+        weekStart: '2026-12-18',
+        moved: 'Local newer moved',
+        stalled: '',
+        next: 'Local next',
+        updatedAt: newer,
+      },
+    ],
+    listItems: [
+      {
+        id: 'l1',
+        list: 'books',
+        title: 'Local renamed book',
+        done: true,
+        updatedAt: newer,
+      },
+    ],
+    studyPlan: [
+      {
+        id: 'sp1',
+        subject: 'Local updated exam',
+        startDate: '2026-12-24',
+        endDate: '2026-12-26',
+        examDate: '2026-12-27',
+        examStartTime: '10:00',
+        updatedAt: newer,
+      },
+    ],
+  });
+
+  const cloud = makeBase({
+    tasks: [
+      {
+        id: 't1',
+        title: 'Older cloud title',
+        recurrence: 'once',
+        dueDate: '2026-12-26',
+        updatedAt: older,
+      },
+    ],
+    goals: [
+      {
+        id: 'g1',
+        title: 'Cloud older goal',
+        category: 'Study',
+        target: 10,
+        current: 5,
+        unit: 'chapters',
+        nextStep: 'Ch 6',
+        updatedAt: older,
+      },
+    ],
+    habits: [
+      {
+        id: 'h1',
+        name: 'Cloud older habit',
+        color: '#222222',
+        cadence: 'daily',
+        updatedAt: older,
+      },
+    ],
+    transactions: [
+      {
+        id: 'tx1',
+        date: '2026-12-24',
+        amount: 100,
+        type: 'expense',
+        category: 'Food',
+        updatedAt: older,
+      },
+    ],
+    journal: [
+      {
+        date: '2026-12-24',
+        mood: 3,
+        text: 'Cloud older reflection',
+        updatedAt: older,
+      },
+    ],
+    reviews: [
+      {
+        weekStart: '2026-12-18',
+        moved: 'Cloud older moved',
+        stalled: '',
+        next: 'Cloud next',
+        updatedAt: older,
+      },
+    ],
+    listItems: [
+      {
+        id: 'l1',
+        list: 'books',
+        title: 'Cloud older book',
+        done: false,
+        updatedAt: older,
+      },
+    ],
+    studyPlan: [
+      {
+        id: 'sp1',
+        subject: 'Cloud older exam',
+        startDate: '2026-12-24',
+        endDate: '2026-12-26',
+        examDate: '2026-12-27',
+        updatedAt: older,
+      },
+    ],
+  });
+
+  const merged = mergeDashboardData(local, cloud, '2026-12-24T13:00:00.000Z');
+
+  assert.equal(merged.tasks[0].title, 'Updated locally (incomplete)');
+  assert.equal(merged.goals[0].title, 'Local revised goal');
+  assert.equal(merged.goals[0].current, 2);
+  assert.equal(merged.habits[0].name, 'Local renamed habit');
+  assert.equal(merged.transactions[0].amount, 450);
+  assert.equal(merged.journal[0].text, 'Local newer reflection');
+  assert.equal(merged.reviews[0].moved, 'Local newer moved');
+  assert.equal(merged.listItems[0].title, 'Local renamed book');
+  assert.equal(merged.studyPlan?.[0].subject, 'Local updated exam');
+
+  // Validation preserves updatedAt across all rebuilt entities
+  const validated = validateDashboardData(JSON.parse(JSON.stringify(merged)));
+  assert.ok(validated);
+  assert.equal(validated.tasks[0].updatedAt, newer);
+  assert.equal(validated.transactions[0].updatedAt, newer);
+  assert.equal(validated.studyPlan?.[0].updatedAt, newer);
+  assert.equal(validated.reviews[0].updatedAt, newer);
+});
+
+test('uncompleting a task on one device survives a merge against an older completed copy', () => {
+  const local = makeBase({
+    tasks: [
+      {
+        id: 't-uncomplete',
+        title: 'Finish report',
+        recurrence: 'once',
+        dueDate: '2026-12-24',
+        updatedAt: '2026-12-24T11:30:00.000Z',
+      },
+    ],
+  });
+
+  const cloud = makeBase({
+    tasks: [
+      {
+        id: 't-uncomplete',
+        title: 'Finish report',
+        recurrence: 'once',
+        dueDate: '2026-12-24',
+        lastDoneDate: '2026-12-24',
+        updatedAt: '2026-12-24T09:00:00.000Z',
+      },
+    ],
+  });
+
+  const merged = mergeDashboardData(local, cloud, '2026-12-24T12:00:00.000Z');
+  assert.equal(merged.tasks.length, 1);
+  assert.equal(merged.tasks[0].lastDoneDate, undefined);
+  assert.equal(merged.tasks[0].updatedAt, '2026-12-24T11:30:00.000Z');
+});
+
+test('deleted record does not come back and tombstones older than 90 days are pruned', () => {
+  const local = makeBase({
+    tasks: [],
+    transactions: [],
+    settings: {
+      ...createInitialData().settings,
+      deleted: {
+        'task:t-deleted': '2026-12-24T10:00:00.000Z',
+        'transaction:tx-legacy': '2026-12-24T10:00:00.000Z',
+        'task:t-ancient': '2026-08-01T00:00:00.000Z',
+      },
+    },
+  });
+
+  const cloud = makeBase({
+    tasks: [
+      {
+        id: 't-deleted',
+        title: 'Deleted on local',
+        recurrence: 'once',
+        updatedAt: '2026-12-24T08:00:00.000Z',
+      },
+      {
+        id: 't-keep',
+        title: 'Still alive',
+        recurrence: 'daily',
+        updatedAt: '2026-12-24T08:00:00.000Z',
+      },
+    ],
+    transactions: [
+      {
+        id: 'tx-legacy',
+        date: '2026-12-20',
+        amount: 50,
+        type: 'expense',
+        category: 'Coffee',
+      },
+    ],
+  });
+
+  const merged = mergeDashboardData(local, cloud, '2026-12-24T12:00:00.000Z');
+
+  assert.deepEqual(
+    merged.tasks.map((t) => t.id),
+    ['t-keep']
+  );
+  assert.deepEqual(merged.transactions, []);
+  assert.equal(
+    merged.settings.deleted?.['task:t-deleted'],
+    '2026-12-24T10:00:00.000Z'
+  );
+  assert.equal(
+    merged.settings.deleted?.['transaction:tx-legacy'],
+    '2026-12-24T10:00:00.000Z'
+  );
+  // > 90 days old tombstone pruned
+  assert.equal(merged.settings.deleted?.['task:t-ancient'], undefined);
+
+  // Tombstones and lastRecoveryBackup survive validation round-trip
+  const validated = validateDashboardData(JSON.parse(JSON.stringify(merged)));
+  assert.ok(validated);
+  assert.equal(
+    validated.settings.deleted?.['task:t-deleted'],
+    '2026-12-24T10:00:00.000Z'
+  );
+  assert.ok(validated.settings.lastRecoveryBackup);
+});
+
+test('record edited after its tombstone comes back after merge', () => {
+  const local = makeBase({
+    tasks: [
+      {
+        id: 't-revived',
+        title: 'Edited after deletion',
+        recurrence: 'once',
+        updatedAt: '2026-12-24T12:00:00.000Z',
+      },
+    ],
+    journal: [
+      {
+        date: '2026-12-24',
+        mood: 4,
+        text: 'Rewritten journal entry',
+        updatedAt: '2026-12-24T12:30:00.000Z',
+      },
+    ],
+  });
+
+  const cloud = makeBase({
+    tasks: [],
+    journal: [],
+    settings: {
+      ...createInitialData().settings,
+      deleted: {
+        'task:t-revived': '2026-12-24T10:00:00.000Z',
+        'journal:2026-12-24': '2026-12-24T11:00:00.000Z',
+      },
+    },
+  });
+
+  const merged = mergeDashboardData(local, cloud, '2026-12-24T13:00:00.000Z');
+  assert.equal(merged.tasks.length, 1);
+  assert.equal(merged.tasks[0].id, 't-revived');
+  assert.equal(merged.tasks[0].title, 'Edited after deletion');
+  assert.equal(merged.journal.length, 1);
+  assert.equal(merged.journal[0].text, 'Rewritten journal entry');
+});
