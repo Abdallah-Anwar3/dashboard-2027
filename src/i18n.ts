@@ -40,6 +40,8 @@ export interface Dictionary {
     taskTitleHint: string;
     taskRecurrenceLabel: string;
     taskDueDateLabel: string;
+    taskGoalLabel: string;
+    taskNoGoal: string;
     recurrence: Record<TaskRecurrence, string>;
     habitsTitle: string;
     emptyHabitsTitle: string;
@@ -105,6 +107,9 @@ export interface Dictionary {
     incrementAria: string;
     decrementAria: string;
     nextStepLabel: string;
+    openTasksLabel: string;
+    moreTasks: string;
+    toggleTaskAria: string;
     emptyTitle: string;
     emptyDescription: string;
     emptyCta: string;
@@ -131,6 +136,8 @@ export interface Dictionary {
     cadenceLabel: string;
     cadenceDaily: string;
     cadenceWeekly: string;
+    targetPerWeekLabel: string;
+    perWeekShort: string;
     habitColumn: string;
     streakColumn: string;
     dayCompletionRow: string;
@@ -139,7 +146,11 @@ export interface Dictionary {
     previousWeek: string;
     nextWeek: string;
     currentWeek: string;
-    deleteHabitAria: string;
+    archiveHabitAria: string;
+    archivedSectionTitle: string;
+    archivedOnPrefix: string;
+    restoreHabit: string;
+    restoreHabitAria: string;
     toggleCellAria: string;
     emptyTitle: string;
     emptyDescription: string;
@@ -333,6 +344,8 @@ export const translations: Record<Language, Dictionary> = {
       taskTitleHint: 'اكتب المهمة بوضوح',
       taskRecurrenceLabel: 'التكرار',
       taskDueDateLabel: 'تاريخ الاستحقاق',
+      taskGoalLabel: 'الهدف',
+      taskNoGoal: 'بدون هدف',
       recurrence: {
         once: 'مرة واحدة',
         daily: 'يومي',
@@ -404,6 +417,9 @@ export const translations: Record<Language, Dictionary> = {
       incrementAria: 'زيادة التقدم',
       decrementAria: 'تقليل التقدم',
       nextStepLabel: 'الخطوة التالية',
+      openTasksLabel: 'مهام مفتوحة',
+      moreTasks: 'مهام أخرى',
+      toggleTaskAria: 'تحديد المهمة كمنجزة',
       emptyTitle: 'لم تضع أهدافك لعام 2027 بعد',
       emptyDescription: 'قسّم طموحاتك إلى أهداف قابلة للقياس مع خطوة تالية واضحة.',
       emptyCta: 'أضف أول هدف',
@@ -430,6 +446,8 @@ export const translations: Record<Language, Dictionary> = {
       cadenceLabel: 'الوتيرة',
       cadenceDaily: 'يومية',
       cadenceWeekly: 'أسبوعية',
+      targetPerWeekLabel: 'عدد المرات في الأسبوع',
+      perWeekShort: 'مرات/أسبوع',
       habitColumn: 'العادة',
       streakColumn: 'السلسلة',
       dayCompletionRow: 'نسبة الإنجاز',
@@ -438,7 +456,11 @@ export const translations: Record<Language, Dictionary> = {
       previousWeek: 'الأسبوع السابق',
       nextWeek: 'الأسبوع التالي',
       currentWeek: 'هذا الأسبوع',
-      deleteHabitAria: 'حذف العادة',
+      archiveHabitAria: 'أرشفة العادة',
+      archivedSectionTitle: 'العادات المؤرشفة',
+      archivedOnPrefix: 'أُرشفت في',
+      restoreHabit: 'استعادة',
+      restoreHabitAria: 'استعادة العادة',
       toggleCellAria: 'تبديل حالة العادة',
       emptyTitle: 'قائمة العادات فارغة',
       emptyDescription: 'ابدأ بعادة يومية أو أسبوعية بسيطة وتابع سلسلتك أسبوعاً بعد أسبوع.',
@@ -671,6 +693,8 @@ export const translations: Record<Language, Dictionary> = {
       taskTitleHint: 'Write a clear, actionable task',
       taskRecurrenceLabel: 'Recurrence',
       taskDueDateLabel: 'Due date',
+      taskGoalLabel: 'Goal',
+      taskNoGoal: 'No goal',
       recurrence: {
         once: 'Once',
         daily: 'Daily',
@@ -742,6 +766,9 @@ export const translations: Record<Language, Dictionary> = {
       incrementAria: 'Increase progress',
       decrementAria: 'Decrease progress',
       nextStepLabel: 'Next step',
+      openTasksLabel: 'Open tasks',
+      moreTasks: 'more tasks',
+      toggleTaskAria: 'Mark task done',
       emptyTitle: 'No goals set for 2027 yet',
       emptyDescription: 'Turn your ambitions into measurable goals with a clear next step.',
       emptyCta: 'Add your first goal',
@@ -768,6 +795,8 @@ export const translations: Record<Language, Dictionary> = {
       cadenceLabel: 'Cadence',
       cadenceDaily: 'Daily',
       cadenceWeekly: 'Weekly',
+      targetPerWeekLabel: 'Times per week',
+      perWeekShort: '/wk',
       habitColumn: 'Habit',
       streakColumn: 'Streak',
       dayCompletionRow: 'Completion',
@@ -776,7 +805,11 @@ export const translations: Record<Language, Dictionary> = {
       previousWeek: 'Previous week',
       nextWeek: 'Next week',
       currentWeek: 'This week',
-      deleteHabitAria: 'Delete habit',
+      archiveHabitAria: 'Archive habit',
+      archivedSectionTitle: 'Archived habits',
+      archivedOnPrefix: 'Archived',
+      restoreHabit: 'Restore',
+      restoreHabitAria: 'Restore habit',
       toggleCellAria: 'Toggle habit log',
       emptyTitle: 'No habits yet',
       emptyDescription: 'Start with one simple daily or weekly habit and build your streak.',

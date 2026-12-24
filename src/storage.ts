@@ -111,6 +111,10 @@ function migrateTask(raw: unknown): Task | null {
     migrated.lastDoneDate = raw.lastDoneDate;
   }
 
+  if (typeof raw.goalId === 'string' && raw.goalId.length > 0) {
+    migrated.goalId = raw.goalId;
+  }
+
   return migrated;
 }
 

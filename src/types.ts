@@ -33,6 +33,8 @@ export interface Habit {
   name: string;
   color: string;
   cadence: HabitCadence;
+  targetPerWeek?: number;
+  archivedAt?: string;
 }
 
 export interface HabitLog {
@@ -46,6 +48,7 @@ export interface Task {
   recurrence: TaskRecurrence;
   lastDoneDate?: string;
   dueDate?: string;
+  goalId?: string;
 }
 
 export interface Transaction {

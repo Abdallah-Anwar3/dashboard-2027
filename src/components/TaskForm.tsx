@@ -11,10 +11,11 @@ interface TaskFormProps {
 const RECURRENCES: TaskRecurrence[] = ['once', 'daily', 'weekly', 'monthly'];
 
 export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
-  const { t } = useDashboard();
+  const { data, t } = useDashboard();
   const [title, setTitle] = useState('');
   const [recurrence, setRecurrence] = useState<TaskRecurrence>('once');
   const [dueDate, setDueDate] = useState(todayKey());
+  const [goalId, setGoalId] = useState('');
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -25,6 +26,7 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
       title: title.trim(),
       recurrence,
       dueDate: recurrence === 'once' ? dueDate || undefined : undefined,
+      goalId: goalId || undefined,
     });
   };
 
@@ -82,6 +84,28 @@ export function TaskForm({ onSubmit, onCancel }: TaskFormProps) {
             />
           </div>
         ) : null}
+      </div>
+
+      <div>
+        <label
+          htmlFor="task-goal-select"
+          className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+        >
+          {t.today.taskGoalLabel} ({t.common.optional})
+        </label>
+        <select
+          id="task-goal-select"
+          value={goalId}
+          onChange={(e) => setGoalId(e.target.value)}
+          className={inputClass}
+        >
+          <option value="">{t.today.taskNoGoal}</option>
+          {data.goals.map((goal) => (
+            <option key={goal.id} value={goal.id}>
+              {goal.title}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="flex items-center justify-end gap-3 pt-2">

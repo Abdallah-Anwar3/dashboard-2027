@@ -72,7 +72,8 @@ interface DashboardContextValue {
   updateGoal: (goal: Goal) => void;
   deleteGoal: (id: string) => void;
   addHabit: (habit: Omit<Habit, 'id'>) => void;
-  deleteHabit: (id: string) => void;
+  archiveHabit: (id: string) => void;
+  restoreHabit: (id: string) => void;
   toggleHabitLog: (habitId: string, date: string) => void;
   addTask: (task: Omit<Task, 'id'>) => void;
   toggleTask: (id: string) => void;
@@ -507,17 +508,38 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         setData((prev) => ({
           ...prev,
           goals: prev.goals.filter((item) => item.id !== id),
+          tasks: prev.tasks.map((task) => {
+            if (task.goalId !== id) {
+              return task;
+            }
+            const next = { ...task };
+            delete next.goalId;
+            return next;
+          }),
         })),
       addHabit: (habit) =>
         setData((prev) => ({
           ...prev,
           habits: [...prev.habits, { ...habit, id: createId() }],
         })),
-      deleteHabit: (id) =>
+      archiveHabit: (id) =>
         setData((prev) => ({
           ...prev,
-          habits: prev.habits.filter((item) => item.id !== id),
-          habitLogs: prev.habitLogs.filter((log) => log.habitId !== id),
+          habits: prev.habits.map((item) =>
+            item.id === id ? { ...item, archivedAt: todayKey() } : item
+          ),
+        })),
+      restoreHabit: (id) =>
+        setData((prev) => ({
+          ...prev,
+          habits: prev.habits.map((item) => {
+            if (item.id !== id) {
+              return item;
+            }
+            const next = { ...item };
+            delete next.archivedAt;
+            return next;
+          }),
         })),
       toggleHabitLog: (habitId, date) =>
         setData((prev) => {

@@ -21,16 +21,22 @@ export function HabitForm({ onSubmit, onCancel }: HabitFormProps) {
   const [name, setName] = useState('');
   const [color, setColor] = useState(HABIT_COLORS[0]);
   const [cadence, setCadence] = useState<HabitCadence>('daily');
+  const [targetPerWeek, setTargetPerWeek] = useState('3');
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) {
       return;
     }
+    const parsedTarget = Math.min(
+      7,
+      Math.max(1, Math.round(Number(targetPerWeek) || 3))
+    );
     onSubmit({
       name: name.trim(),
       color,
       cadence,
+      ...(cadence === 'weekly' ? { targetPerWeek: parsedTarget } : {}),
     });
   };
 
@@ -73,6 +79,28 @@ export function HabitForm({ onSubmit, onCancel }: HabitFormProps) {
           ))}
         </div>
       </div>
+
+      {cadence === 'weekly' ? (
+        <div>
+          <label
+            htmlFor="habit-target-per-week"
+            className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300"
+          >
+            {t.habits.targetPerWeekLabel}
+          </label>
+          <input
+            id="habit-target-per-week"
+            type="number"
+            min={1}
+            max={7}
+            step={1}
+            required
+            value={targetPerWeek}
+            onChange={(e) => setTargetPerWeek(e.target.value)}
+            className="tabular-nums w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-[#253244] dark:bg-[#171f2b] dark:text-slate-100"
+          />
+        </div>
+      ) : null}
 
       <div>
         <label className="mb-2 block text-xs font-medium text-slate-600 dark:text-slate-300">

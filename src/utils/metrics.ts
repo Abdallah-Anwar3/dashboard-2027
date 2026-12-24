@@ -120,6 +120,17 @@ export function getWeekDates(weekOffset: number): string[] {
   );
 }
 
+export function getHabitWeeklyTarget(habit: Habit): number {
+  if (
+    typeof habit.targetPerWeek === 'number' &&
+    Number.isFinite(habit.targetPerWeek) &&
+    habit.targetPerWeek >= 1
+  ) {
+    return Math.min(7, Math.floor(habit.targetPerWeek));
+  }
+  return 1;
+}
+
 export function computeHabitStreak(habit: Habit, logs: HabitLog[]): number {
   const habitDates = new Set(
     logs.filter((log) => log.habitId === habit.id).map((log) => log.date)
@@ -142,9 +153,19 @@ export function computeHabitStreak(habit: Habit, logs: HabitLog[]): number {
     return streak;
   }
 
-  const completedWeeks = new Set(
-    Array.from(habitDates).map((dateStr) => mondayOfWeek(dayjs(dateStr)))
-  );
+  const target = getHabitWeeklyTarget(habit);
+  const countsByWeek = new Map<string, number>();
+  for (const dateStr of habitDates) {
+    const weekKey = mondayOfWeek(dayjs(dateStr));
+    countsByWeek.set(weekKey, (countsByWeek.get(weekKey) ?? 0) + 1);
+  }
+
+  const completedWeeks = new Set<string>();
+  for (const [weekKey, count] of countsByWeek) {
+    if (count >= target) {
+      completedWeeks.add(weekKey);
+    }
+  }
 
   let cursor = dayjs().startOf('day');
   if (!completedWeeks.has(mondayOfWeek(cursor))) {
@@ -163,8 +184,10 @@ export function computeDailyHabitCounts(
   habits: Habit[],
   logs: HabitLog[]
 ): { completed: number; total: number } {
-  // Only daily-cadence habits apply to a single day's completion percentage; weekly habits are excluded.
-  const applicableHabits = habits.filter((h) => h.cadence === 'daily');
+  // Only active (non-archived) daily-cadence habits apply to a single day's completion percentage; weekly habits are excluded.
+  const applicableHabits = habits.filter(
+    (h) => !h.archivedAt && h.cadence === 'daily'
+  );
   if (applicableHabits.length === 0) {
     return { completed: 0, total: 0 };
   }
@@ -321,7 +344,9 @@ export function computeWeeklyReviewSummary(
   let habitsCompleted = 0;
   let habitsPossible = 0;
 
-  for (const habit of habits) {
+  const activeHabits = habits.filter((habit) => !habit.archivedAt);
+
+  for (const habit of activeHabits) {
     const weekDatesForHabit = new Set(
       habitLogs
         .filter(
@@ -337,8 +362,9 @@ export function computeWeeklyReviewSummary(
       habitsPossible += 7;
       habitsCompleted += weekDatesForHabit.size;
     } else {
-      habitsPossible += 1;
-      habitsCompleted += weekDatesForHabit.size > 0 ? 1 : 0;
+      const target = getHabitWeeklyTarget(habit);
+      habitsPossible += target;
+      habitsCompleted += Math.min(weekDatesForHabit.size, target);
     }
   }
 
@@ -437,22 +463,25 @@ export function computeReviewAutoFill(
 ): ReviewAutoFillSuggestions {
   const moved = summary.movedGoals.map((goal) => goal.title).join('\n');
 
-  const stalledHabits = habits.filter((habit) => {
-    const loggedDays = new Set(
-      habitLogs
-        .filter(
-          (log) =>
-            log.habitId === habit.id &&
-            log.date >= weekStart &&
-            log.date <= weekEnd
-        )
-        .map((log) => log.date)
-    ).size;
+  const stalledHabits = habits
+    .filter((habit) => !habit.archivedAt)
+    .filter((habit) => {
+      const loggedDays = new Set(
+        habitLogs
+          .filter(
+            (log) =>
+              log.habitId === habit.id &&
+              log.date >= weekStart &&
+              log.date <= weekEnd
+          )
+          .map((log) => log.date)
+      ).size;
 
-    const possible = habit.cadence === 'daily' ? 7 : 1;
-    const completed = habit.cadence === 'daily' ? loggedDays : loggedDays > 0 ? 1 : 0;
-    return completed / possible < 0.5;
-  });
+      const possible =
+        habit.cadence === 'daily' ? 7 : getHabitWeeklyTarget(habit);
+      const completed = Math.min(loggedDays, possible);
+      return completed / possible < 0.5;
+    });
   const stalled = stalledHabits.map((habit) => habit.name).join('\n');
 
   const nextWeekStart = dayjs(weekEnd).add(1, 'day').format('YYYY-MM-DD');

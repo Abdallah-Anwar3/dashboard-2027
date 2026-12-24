@@ -128,6 +128,11 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
   );
   const visibleTasks = showAllTasks ? dueTasks : dueTasks.slice(0, 3);
 
+  const activeHabits = useMemo(
+    () => data.habits.filter((habit) => !habit.archivedAt),
+    [data.habits]
+  );
+
   const todayCompletedHabits = useMemo(() => {
     const logged = new Set(
       data.habitLogs
@@ -138,13 +143,13 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
   }, [data.habitLogs, today]);
 
   const todayHabitPercent = useMemo(
-    () => computeDayCompletionPercent(today, data.habits, data.habitLogs),
-    [today, data.habits, data.habitLogs]
+    () => computeDayCompletionPercent(today, activeHabits, data.habitLogs),
+    [today, activeHabits, data.habitLogs]
   );
 
   const dailyHabitCounts = useMemo(
-    () => computeDailyHabitCounts(today, data.habits, data.habitLogs),
-    [today, data.habits, data.habitLogs]
+    () => computeDailyHabitCounts(today, activeHabits, data.habitLogs),
+    [today, activeHabits, data.habitLogs]
   );
 
   const tasksCompletedToday = useMemo(
@@ -400,7 +405,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               {t.today.habitsTitle}
             </h2>
-            {data.habits.length > 0 ? (
+            {activeHabits.length > 0 ? (
               <span className="tabular-nums rounded-lg bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                 {todayHabitPercent}
                 {t.common.percentSymbol}
@@ -408,7 +413,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
             ) : null}
           </div>
 
-          {data.habits.length === 0 ? (
+          {activeHabits.length === 0 ? (
             <EmptyState
               icon={<CheckSquare className="h-5 w-5" />}
               title={t.today.emptyHabitsTitle}
@@ -418,7 +423,7 @@ export function TodayScreen({ onNavigate }: TodayScreenProps) {
             />
           ) : (
             <ul className="space-y-2.5">
-              {data.habits.map((habit) => {
+              {activeHabits.map((habit) => {
                 const checked = todayCompletedHabits.has(habit.id);
                 return (
                   <li key={habit.id}>

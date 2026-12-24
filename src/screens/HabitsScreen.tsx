@@ -3,13 +3,14 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/ar';
 import 'dayjs/locale/en';
 import {
+  Archive,
   Check,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
   Flame,
   Plus,
-  Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
@@ -19,18 +20,31 @@ import { useDashboard } from '../context/DashboardContext';
 import {
   computeDayCompletionPercent,
   computeHabitStreak,
+  formatShortDate,
+  getHabitWeeklyTarget,
   getWeekDates,
   todayKey,
 } from '../utils/metrics';
 
 export function HabitsScreen() {
-  const { data, t, addHabit, deleteHabit, toggleHabitLog } = useDashboard();
+  const { data, t, addHabit, archiveHabit, restoreHabit, toggleHabitLog } =
+    useDashboard();
   const [modalOpen, setModalOpen] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
 
   const lang = data.settings.lang;
   const today = todayKey();
   const weekDates = useMemo(() => getWeekDates(weekOffset), [weekOffset]);
+
+  const activeHabits = useMemo(
+    () => data.habits.filter((habit) => !habit.archivedAt),
+    [data.habits]
+  );
+
+  const archivedHabits = useMemo(
+    () => data.habits.filter((habit) => Boolean(habit.archivedAt)),
+    [data.habits]
+  );
 
   const logSet = useMemo(
     () => new Set(data.habitLogs.map((log) => `${log.habitId}:${log.date}`)),
@@ -55,7 +69,7 @@ export function HabitsScreen() {
         </button>
       </header>
 
-      {data.habits.length === 0 ? (
+      {activeHabits.length === 0 ? (
         <EmptyState
           icon={<CheckSquare className="h-5 w-5" />}
           title={t.habits.emptyTitle}
@@ -147,7 +161,7 @@ export function HabitsScreen() {
               </thead>
 
               <tbody className="divide-y divide-slate-200 dark:divide-[#1e2836]">
-                {data.habits.map((habit) => {
+                {activeHabits.map((habit) => {
                   const streak = computeHabitStreak(habit, data.habitLogs);
                   const streakUnit =
                     habit.cadence === 'daily'
@@ -165,10 +179,10 @@ export function HabitsScreen() {
                             <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
                               {habit.name}
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
                               {habit.cadence === 'daily'
                                 ? t.habits.cadenceDaily
-                                : t.habits.cadenceWeekly}
+                                : `${t.habits.cadenceWeekly} · ${getHabitWeeklyTarget(habit)} ${t.habits.perWeekShort}`}
                             </p>
                           </div>
                         </div>
@@ -218,11 +232,11 @@ export function HabitsScreen() {
                       <td className="py-3 text-center">
                         <button
                           type="button"
-                          onClick={() => deleteHabit(habit.id)}
-                          aria-label={t.habits.deleteHabitAria}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-rose-500 dark:hover:bg-[#1a2330]"
+                          onClick={() => archiveHabit(habit.id)}
+                          aria-label={t.habits.archiveHabitAria}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-[#1a2330] dark:hover:text-slate-200"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Archive className="h-4 w-4" />
                         </button>
                       </td>
                     </tr>
@@ -238,7 +252,7 @@ export function HabitsScreen() {
                   {weekDates.map((dateStr) => {
                     const pct = computeDayCompletionPercent(
                       dateStr,
-                      data.habits,
+                      activeHabits,
                       data.habitLogs
                     );
                     const isToday = dateStr === today;
@@ -261,6 +275,60 @@ export function HabitsScreen() {
           </div>
         </Card>
       )}
+
+      {archivedHabits.length > 0 ? (
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Archive className="h-4 w-4 text-slate-400" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                {t.habits.archivedSectionTitle}
+              </h2>
+            </div>
+            <span className="tabular-nums rounded-lg bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-[#171f2b] dark:text-slate-300">
+              {archivedHabits.length}
+            </span>
+          </div>
+
+          <ul className="space-y-2.5">
+            {archivedHabits.map((habit) => (
+              <li
+                key={habit.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-[#1e2836] dark:bg-[#171f2b]"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full opacity-60"
+                    style={{ backgroundColor: habit.color }}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-700 dark:text-slate-200">
+                      {habit.name}
+                    </p>
+                    <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                      {habit.cadence === 'daily'
+                        ? t.habits.cadenceDaily
+                        : `${t.habits.cadenceWeekly} · ${getHabitWeeklyTarget(habit)} ${t.habits.perWeekShort}`}
+                      {habit.archivedAt
+                        ? ` · ${t.habits.archivedOnPrefix} ${formatShortDate(habit.archivedAt, lang)}`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => restoreHabit(habit.id)}
+                  aria-label={`${t.habits.restoreHabitAria}: ${habit.name}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/50 hover:text-emerald-600 dark:border-[#253244] dark:text-slate-200 dark:hover:text-emerald-400"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{t.habits.restoreHabit}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       <Modal
         open={modalOpen}
