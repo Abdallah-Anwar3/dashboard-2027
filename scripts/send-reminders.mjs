@@ -123,78 +123,124 @@ function buildExamReminderMessage(subject, daysAway) {
   };
 }
 
+const PUSH_EXAM_NOTIFIED_RETENTION_DAYS = 30;
+
+function sanitizePushExamNotified(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const map = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (key.trim().length > 0 && typeof value === 'string' && value.length > 0) {
+      map[key] = value;
+    }
+  }
+  return map;
+}
+
+function prunePushExamNotified(map, todayStr) {
+  const pruned = {};
+  for (const [key, sentDate] of Object.entries(map)) {
+    const ageDays = diffCalendarDays(todayStr, sentDate.slice(0, 10));
+    if (ageDays !== null && ageDays <= PUSH_EXAM_NOTIFIED_RETENTION_DAYS) {
+      pruned[key] = sentDate;
+    }
+  }
+  return pruned;
+}
+
 async function processUser(uid) {
   try {
-    const mainSnap = await db.doc(`users/${uid}/dashboard/main`).get();
+    const mainRef = db.doc(`users/${uid}/dashboard/main`);
+    const mainSnap = await mainRef.get();
     if (!mainSnap.exists) {
       return;
     }
 
     const data = mainSnap.data() ?? {};
-    const reminderHour = parseReminderHour(data.settings?.reminderTime ?? '09:00');
-    if (reminderHour === null || reminderHour !== currentCairoHour) {
+    const settings =
+      data.settings && typeof data.settings === 'object' ? data.settings : {};
+    const reminderHour = parseReminderHour(settings.reminderTime ?? '09:00');
+    if (reminderHour === null || currentCairoHour < reminderHour) {
       return;
     }
+
+    const dailyAlreadySentToday = settings.pushDailyReminderDate === today;
+    const existingPushExamNotified = sanitizePushExamNotified(
+      settings.pushExamNotified
+    );
 
     const habits = Array.isArray(data.habits) ? data.habits : [];
     const habitLogs = Array.isArray(data.habitLogs) ? data.habitLogs : [];
     const tasks = Array.isArray(data.tasks) ? data.tasks : [];
     const studyPlan = Array.isArray(data.studyPlan) ? data.studyPlan : [];
 
-    const currentWeekMonday = mondayOfWeek(today);
+    const messagesToSend = [];
 
-    const completedHabitIds = new Set(
-      habitLogs
-        .filter((log) => log && log.date === today)
-        .map((log) => log.habitId)
-    );
+    if (!dailyAlreadySentToday) {
+      const currentWeekMonday = mondayOfWeek(today);
 
-    const weeklyDatesByHabit = new Map();
-    for (const log of habitLogs) {
-      if (!log || !log.habitId || !log.date) {
-        continue;
+      const completedHabitIds = new Set(
+        habitLogs
+          .filter((log) => log && log.date === today)
+          .map((log) => log.habitId)
+      );
+
+      const weeklyDatesByHabit = new Map();
+      for (const log of habitLogs) {
+        if (!log || !log.habitId || !log.date) {
+          continue;
+        }
+        if (mondayOfWeek(log.date) !== currentWeekMonday) {
+          continue;
+        }
+        let set = weeklyDatesByHabit.get(log.habitId);
+        if (!set) {
+          set = new Set();
+          weeklyDatesByHabit.set(log.habitId, set);
+        }
+        set.add(log.date);
       }
-      if (mondayOfWeek(log.date) !== currentWeekMonday) {
-        continue;
+
+      const pendingHabits = habits.filter((habit) => {
+        if (!habit || habit.archivedAt) {
+          return false;
+        }
+        if (habit.cadence === 'weekly') {
+          const weekCount = weeklyDatesByHabit.get(habit.id)?.size ?? 0;
+          return weekCount < getHabitWeeklyTarget(habit);
+        }
+        return !completedHabitIds.has(habit.id);
+      });
+
+      const pendingTasks = tasks.filter((task) => {
+        if (!task || isTaskDone(task, today)) {
+          return false;
+        }
+        if (task.recurrence === 'once') {
+          return Boolean(task.dueDate) && task.dueDate <= today;
+        }
+        return true;
+      });
+
+      const pendingNames = [
+        ...pendingTasks.map((task) => task.title),
+        ...pendingHabits.map((habit) => habit.name),
+      ].filter((name) => typeof name === 'string' && name.trim().length > 0);
+
+      if (pendingNames.length > 0) {
+        messagesToSend.push({
+          kind: 'daily',
+          ...buildReminderMessage(pendingNames),
+        });
       }
-      let set = weeklyDatesByHabit.get(log.habitId);
-      if (!set) {
-        set = new Set();
-        weeklyDatesByHabit.set(log.habitId, set);
-      }
-      set.add(log.date);
     }
 
-    const pendingHabits = habits.filter((habit) => {
-      if (!habit || habit.archivedAt) {
-        return false;
-      }
-      if (habit.cadence === 'weekly') {
-        const weekCount = weeklyDatesByHabit.get(habit.id)?.size ?? 0;
-        return weekCount < getHabitWeeklyTarget(habit);
-      }
-      return !completedHabitIds.has(habit.id);
-    });
-
-    const pendingTasks = tasks.filter((task) => {
-      if (!task || isTaskDone(task, today)) {
-        return false;
-      }
-      if (task.recurrence === 'once') {
-        return !task.dueDate || task.dueDate <= today;
-      }
-      return true;
-    });
-
-    const pendingNames = [
-      ...pendingTasks.map((task) => task.title),
-      ...pendingHabits.map((habit) => habit.name),
-    ].filter((name) => typeof name === 'string' && name.trim().length > 0);
-
-    const examNotifications = [];
     for (const block of studyPlan) {
       if (
         !block ||
+        typeof block.id !== 'string' ||
+        block.id.trim().length === 0 ||
         typeof block.subject !== 'string' ||
         block.subject.trim().length === 0 ||
         typeof block.examDate !== 'string'
@@ -203,17 +249,17 @@ async function processUser(uid) {
       }
       const daysAway = diffCalendarDays(block.examDate, today);
       if (daysAway === 2 || daysAway === 1) {
-        examNotifications.push(
-          buildExamReminderMessage(block.subject.trim(), daysAway)
-        );
+        const examKey = `${block.id}:${block.examDate}:${daysAway}`;
+        if (existingPushExamNotified[examKey]) {
+          continue;
+        }
+        messagesToSend.push({
+          kind: 'exam',
+          examKey,
+          ...buildExamReminderMessage(block.subject.trim(), daysAway),
+        });
       }
     }
-
-    const messagesToSend = [];
-    if (pendingNames.length > 0) {
-      messagesToSend.push(buildReminderMessage(pendingNames));
-    }
-    messagesToSend.push(...examNotifications);
 
     if (messagesToSend.length === 0) {
       return;
@@ -226,22 +272,38 @@ async function processUser(uid) {
     }
 
     const staleTokens = new Set();
+    let dailySentSuccessfully = false;
+    const sentExamKeys = [];
+    let sentMessagesCount = 0;
+    let totalDelivered = 0;
+    let totalAttempts = 0;
 
-    for (const { title, body } of messagesToSend) {
+    for (const item of messagesToSend) {
       const response = await messaging.sendEachForMulticast({
         tokens,
-        notification: { title, body },
+        notification: { title: item.title, body: item.body },
         data: { url: '/' },
         webpush: {
+          headers: {
+            Urgency: 'high',
+            TTL: '14400',
+          },
           fcmOptions: {
             link: '/',
           },
         },
       });
 
-      console.log(
-        `User ${uid}: sent ${response.successCount}/${tokens.length} notifications`
-      );
+      totalAttempts += tokens.length;
+      if (response.successCount > 0) {
+        sentMessagesCount += 1;
+        totalDelivered += response.successCount;
+        if (item.kind === 'daily') {
+          dailySentSuccessfully = true;
+        } else if (item.kind === 'exam' && item.examKey) {
+          sentExamKeys.push(item.examKey);
+        }
+      }
 
       response.responses.forEach((res, index) => {
         if (
@@ -253,13 +315,49 @@ async function processUser(uid) {
       });
     }
 
+    const settingsUpdates = {};
+    if (dailySentSuccessfully) {
+      settingsUpdates['settings.pushDailyReminderDate'] = today;
+    }
+    if (sentExamKeys.length > 0) {
+      const nextPushExamNotified = prunePushExamNotified(
+        existingPushExamNotified,
+        today
+      );
+      for (const examKey of sentExamKeys) {
+        nextPushExamNotified[examKey] = today;
+      }
+      settingsUpdates['settings.pushExamNotified'] = nextPushExamNotified;
+    } else if (dailySentSuccessfully) {
+      const pruned = prunePushExamNotified(existingPushExamNotified, today);
+      if (
+        Object.keys(pruned).length !==
+        Object.keys(existingPushExamNotified).length
+      ) {
+        settingsUpdates['settings.pushExamNotified'] = pruned;
+      }
+    }
+
+    if (Object.keys(settingsUpdates).length > 0) {
+      await mainRef.update(settingsUpdates);
+    }
+
     if (staleTokens.size > 0) {
       await Promise.all(
         Array.from(staleTokens).map((staleToken) =>
           db.doc(`users/${uid}/pushTokens/${staleToken}`).delete()
         )
       );
-      console.log(`User ${uid}: deleted ${staleTokens.size} stale token(s)`);
+    }
+
+    if (totalDelivered > 0) {
+      const staleNote =
+        staleTokens.size > 0
+          ? `, deleted ${staleTokens.size} stale token(s)`
+          : '';
+      console.log(
+        `User ${uid}: sent ${sentMessagesCount} notification(s) (${totalDelivered}/${totalAttempts} deliveries)${staleNote}`
+      );
     }
   } catch (error) {
     console.error(`Failed processing user ${uid}:`, error);

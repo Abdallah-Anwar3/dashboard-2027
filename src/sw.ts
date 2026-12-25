@@ -76,7 +76,7 @@ onBackgroundMessage(messaging, (payload) => {
   const body = payload.notification?.body ?? '';
   const url = payload.data?.url || '/';
 
-  void self.registration.showNotification(title, {
+  return self.registration.showNotification(title, {
     body,
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',

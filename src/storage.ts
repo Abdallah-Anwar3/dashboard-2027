@@ -483,6 +483,12 @@ function validateDashboardDataInner(
     : [];
   const savingsGoal = sanitizeSavingsGoal(s.savingsGoal);
   const examNotified = sanitizeStringRecord(s.examNotified);
+  const pushDailyReminderDate =
+    typeof s.pushDailyReminderDate === 'string' &&
+    s.pushDailyReminderDate.trim().length > 0
+      ? s.pushDailyReminderDate.trim()
+      : undefined;
+  const pushExamNotified = sanitizeStringRecord(s.pushExamNotified);
   const deleted = sanitizeStringRecord(s.deleted);
   const lastRecoveryBackup = includeRecoveryBackup
     ? sanitizeRecoveryBackup(s.lastRecoveryBackup)
@@ -532,6 +538,8 @@ function validateDashboardDataInner(
       budgetCategories,
       ...(savingsGoal ? { savingsGoal } : {}),
       ...(examNotified ? { examNotified } : {}),
+      ...(pushDailyReminderDate ? { pushDailyReminderDate } : {}),
+      ...(pushExamNotified ? { pushExamNotified } : {}),
       ...(deleted ? { deleted } : {}),
       ...(lastRecoveryBackup ? { lastRecoveryBackup } : {}),
     },

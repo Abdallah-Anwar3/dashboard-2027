@@ -143,6 +143,8 @@ export interface Settings {
   budgetCategories?: BudgetCategory[];
   savingsGoal?: SavingsGoal;
   examNotified?: Record<string, string>;
+  pushDailyReminderDate?: string;
+  pushExamNotified?: Record<string, string>;
   deleted?: Record<string, string>;
   lastRecoveryBackup?: RecoveryBackup;
 }
